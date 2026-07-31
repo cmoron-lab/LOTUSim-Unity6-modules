@@ -31,6 +31,7 @@
 // UV and the speed-derived uniforms. Redrawing the slot every frame therefore
 // produces identical texels, which is why per-frame atlas updates cannot
 // flicker on their own.
+// WAKE_VERSION 4 — axis swap + visual gain, full Kelvin restored
 Shader "LOTUSim/WakeDecal"
 {
     Properties
@@ -162,7 +163,10 @@ Shader "LOTUSim/WakeDecal"
     {
         WakeSample w;
 
-        w.posOS = (uv - 0.5) * _WakeRegionSize.xy;
+        // Empirical (WakeTest bench): the atlas maps u ALONG the region and v
+        // across it — the giant sideways arcs before this swap were the pattern
+        // stretched over the wrong axis.
+        w.posOS = (float2(uv.y, uv.x) - 0.5) * _WakeRegionSize.xy;
         float stemY = _WakeRegionSize.y * 0.5 - _WakeBowMargin;
         w.astern = max(stemY - w.posOS.y, 0.0);
 
@@ -265,7 +269,10 @@ Shader "LOTUSim/WakeDecal"
 
                 float waves = TRANSVERSE_WEIGHT * w.transverse
                             + DIVERGENT_WEIGHT * w.divergent;
-                float elevation = w.edge
+                // Physically the RC wake is centimetres tall; readable on
+                // screen needs exaggeration. Tune by eye on the WakeTest bench.
+                #define VISUAL_GAIN 3.5
+                float elevation = VISUAL_GAIN * w.edge
                     * (w.decay * w.wedge * waves + BOW_WEIGHT * w.bow);
 
                 float2 horizontal = 0.0;

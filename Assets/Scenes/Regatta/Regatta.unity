@@ -9735,7 +9735,7 @@ MonoBehaviour:
   deformationRes: 512
   foam: 1
   foamResolution: 1024
-  foamPersistenceMultiplier: 1
+  foamPersistenceMultiplier: 0.45
   foamCurrentInfluence: 0.6
   foamColor: {r: 1, g: 1, b: 1, a: 1}
   foamTextureTiling: 2
@@ -9802,8 +9802,8 @@ MonoBehaviour:
   ripples: 1
   ripplesMotionMode: 0
   ripplesOrientationValue: 0
-  ripplesWindSpeed: 9.28
-  ripplesChaos: 0.8
+  ripplesWindSpeed: 2.5
+  ripplesChaos: 0.4
   ripplesFadeMode: 2
   ripplesFadeStart: 50
   ripplesFadeDistance: 200

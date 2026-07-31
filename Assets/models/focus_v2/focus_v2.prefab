@@ -119,24 +119,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6947fd6518794a1096da7b9afd62a190, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  wakeShader: {fileID: 4800000, guid: 032020f012de4cbdaf9498710f84d321, type: 3}
   refSpeed: 0.8
   minSpeed: 0.04
-  maxStep: 0.25
-  minWakePeriod: 0.35
-  maxWakePeriod: 0.8
-  minWakeLength: 0.25
-  maxWakeLength: 1.3
-  wakeAngle: 19.5
-  wakeBrushSize: {x: 0.12, y: 0.18}
-  maxDimmer: 0.75
-  smoothing: 0.15
-  sternFoamSize: {x: 0.16, y: 0.34}
-  sternFoamDimmer: 0.22
-  bowFoamSize: {x: 0.28, y: 0.5}
-  bowFoamDimmer: 0.25
-  bowWaveSize: {x: 1, y: 2}
-  bowWaveDepth: 0.12
-  bowWaveElevation: 0.1
+  maxSpeed: 12.5
+  hullLength: 1.8
+  speedSmoothing: 0.15
+  poseSmoothing: 0.25
+  minTrailLength: 2
+  maxTrailLength: 8
+  maxDeformation: 0.06
+  maxSurfaceFoam: 0.75
+  maxDeepFoam: 0.5
 --- !u!1001 &397388324452538974
 PrefabInstance:
   m_ObjectHideFlags: 0

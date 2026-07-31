@@ -51,6 +51,78 @@ public class WakeMathTests
             expected, WakeMath.WakePeriod(speed, 0.25f, 0.8f), Eps);
     }
 
+    [TestCase(0f, 0f)]
+    [TestCase(0.8f, 0.4099122f)]
+    [TestCase(1.6f, 1.6396488f)]
+    public void TransverseWavelengthGrowsWithTheSquareOfSpeed(
+        float speed, float expected)
+    {
+        Assert.AreEqual(
+            expected, WakeMath.TransverseWavelength(speed), Eps);
+    }
+
+    [Test]
+    public void FootprintClearsTheKelvinArmsAtItsAftEdge()
+    {
+        Vector2 footprint = WakeMath.KelvinFootprint(8f, 0.8f, 1.8f);
+
+        Assert.AreEqual(8.8f, footprint.y, Eps);
+        Assert.Greater(footprint.x * 0.5f, WakeMath.KelvinTan * 8f);
+    }
+
+    [Test]
+    public void ShortFootprintStaysAtLeastAsWideAsTheHull()
+    {
+        Vector2 footprint = WakeMath.KelvinFootprint(2f, 0.8f, 1.8f);
+
+        Assert.AreEqual(1.8f, footprint.x, Eps);
+        Assert.AreEqual(2.8f, footprint.y, Eps);
+    }
+
+    [TestCase(0f, 0.8f, 1.8f)]
+    [TestCase(8f, -1f, 1.8f)]
+    public void InvalidFootprintCollapsesToZero(
+        float trailLength, float bowMargin, float minWidth)
+    {
+        Assert.AreEqual(
+            Vector2.zero,
+            WakeMath.KelvinFootprint(trailLength, bowMargin, minWidth));
+    }
+
+    [TestCase(2.3f, 0.5f, 2.5f)]
+    [TestCase(2.2f, 0.5f, 2f)]
+    [TestCase(2.2f, 0f, 2.2f)]
+    public void QuantizeSnapsToTheStep(
+        float value, float step, float expected)
+    {
+        Assert.AreEqual(expected, WakeMath.Quantize(value, step), Eps);
+    }
+
+    [TestCase(0f, 0.25f, 0f)]
+    [TestCase(0.02f, 0f, 1f)]
+    [TestCase(0.25f, 0.25f, 0.6321206f)]
+    [TestCase(0.5f, 0.25f, 0.8646647f)]
+    public void SmoothingBlendIsFrameRateIndependent(
+        float deltaTime, float timeConstant, float expected)
+    {
+        Assert.AreEqual(
+            expected, WakeMath.SmoothingBlend(deltaTime, timeConstant), Eps);
+    }
+
+    [Test]
+    public void SmoothingReachesTheSameStateWhateverTheStepCount()
+    {
+        const float TimeConstant = 0.25f;
+        float coarse = Mathf.Lerp(
+            0f, 1f, WakeMath.SmoothingBlend(0.1f, TimeConstant));
+        float fine = 0f;
+        for (int i = 0; i < 5; ++i)
+            fine = Mathf.Lerp(
+                fine, 1f, WakeMath.SmoothingBlend(0.02f, TimeConstant));
+
+        Assert.AreEqual(coarse, fine, Eps);
+    }
+
     [TestCase(0f, 0.02f, 12.5f, 0f)]
     [TestCase(0.01f, 0.02f, 12.5f, 0.5f)]
     [TestCase(0.3f, 0.02f, 12.5f, 0f)]
@@ -155,29 +227,6 @@ public class ManualHelmDecisionTests
             expected,
             Decision(
                 "ShouldUseDefaultBinding", saved, path, sign, span));
-    }
-}
-
-public class NativeFoamWakeControllerTests
-{
-    static float ElevationRatio(float elevation, float depth)
-    {
-        System.Type controller = System.Type.GetType(
-            "NativeFoamWakeController, Assembly-CSharp");
-        Assert.IsNotNull(controller);
-        MethodInfo method = controller.GetMethod(
-            "ElevationRatio", BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.IsNotNull(method);
-        return (float)method.Invoke(null, new object[] { elevation, depth });
-    }
-
-    [TestCase(0.1f, 0.12f, 0.8333333f)]
-    [TestCase(0.1f, 0f, 0.1f)]
-    [TestCase(0f, 0.12f, 0f)]
-    public void ElevationRatioGuardsDivideByZero(
-        float elevation, float depth, float expected)
-    {
-        Assert.AreEqual(expected, ElevationRatio(elevation, depth), 1e-4f);
     }
 }
 

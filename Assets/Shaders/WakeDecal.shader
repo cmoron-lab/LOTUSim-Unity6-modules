@@ -31,7 +31,7 @@
 // UV and the speed-derived uniforms. Redrawing the slot every frame therefore
 // produces identical texels, which is why per-frame atlas updates cannot
 // flicker on their own.
-// WAKE_VERSION 4 — axis swap + visual gain, full Kelvin restored
+// WAKE_VERSION 5 — wavelength floor for RC speeds
 Shader "LOTUSim/WakeDecal"
 {
     Properties
@@ -64,6 +64,9 @@ Shader "LOTUSim/WakeDecal"
     // number falls out of the stationary-phase discriminant below (1 - 8m^2 >= 0),
     // which is why it is written as rsqrt(8) in both places.
     #define KELVIN_TAN          rsqrt(8.0)
+    // Stylised floor: at real RC race speed (0.35 m/s) the physical wavelength
+    // is 2*pi*V^2/g = 8 cm and the band limiter erases it. Readability wins.
+    #define MIN_WAVELENGTH      0.22
     #define MIN_ASTERN          0.01    // m; keeps the ray angle finite at the stem
     #define MIN_ONE_MINUS_U     0.01    // guards 1/sqrt(1-sin^2(theta)) on the track
 
@@ -139,7 +142,7 @@ Shader "LOTUSim/WakeDecal"
     // cos(phase) of one wave system, faded out where it can no longer be resolved.
     float WakeBandLimitedWave(float phaseDistance, float wavelength)
     {
-        float phase = TWO_PI * phaseDistance / max(wavelength, 1e-4);
+        float phase = TWO_PI * phaseDistance / max(wavelength, MIN_WAVELENGTH);
         float step = fwidth(phase);
         return cos(phase) * (1.0 - smoothstep(PHASE_STEP_CLEAN, PHASE_STEP_NYQUIST, step));
     }

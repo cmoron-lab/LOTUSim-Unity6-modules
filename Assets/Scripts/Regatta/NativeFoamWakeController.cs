@@ -1,66 +1,67 @@
 // Copyright (c) 2026 Cyril Moron — EPL-2.0
+using System;
+using System.Reflection;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 public class NativeFoamWakeController : MonoBehaviour
 {
-    // ponytail: four foam generators per boat fit the current single-boat
-    // scenario; use a shared pool before exceeding HDRP's global limit of 64.
+    // ponytail: a single shared decal window per boat fits the current
+    // single-boat scenario; a fleet needs one shared anchor (fleet centroid),
+    // not one per boat -- WaterSurface only has one decalRegionAnchor.
     public float refSpeed = 0.8f;
     public float minSpeed = 0.04f;
     public float maxSpeed = 12.5f;   // teleport cutoff: 0.25 m per 20 ms frame
-    public float minWakePeriod = 0.35f;
-    public float maxWakePeriod = 0.8f;
-    public float minWakeLength = 0.25f;
-    public float maxWakeLength = 1.3f;
-    public float wakeAngle = 19.5f;
-    public Vector2 wakeBrushSize = new Vector2(0.12f, 0.18f);
-    public float maxDimmer = 0.75f;
     public float smoothing = 0.15f;
-    public Vector2 sternFoamSize = new Vector2(0.16f, 0.34f);
-    public float sternFoamDimmer = 0.22f;
-    public Vector2 bowFoamSize = new Vector2(0.28f, 0.5f);
-    public float bowFoamDimmer = 0.25f;
+    public float maxDimmer = 0.75f;
+
+    // Wake foam decal: one rectangle trailing the hull, most of it astern,
+    // a small overshoot ahead of the bow to merge into the bow wave.
+    public Vector2 wakeRegionSize = new Vector2(8f, 16f);
+    public float wakeAheadOfBow = 2f;
+    public Vector2Int wakeResolution = new Vector2Int(256, 512);
+
+    // Bow wave deformer decal: unchanged footprint from the legacy deformer.
     public Vector2 bowWaveSize = new Vector2(1f, 2f);
     public float bowWaveDepth = 0.12f;
     public float bowWaveElevation = 0.1f;
+
+    const int BowWaveResolution = 64;    // matches the legacy migration's fixed atlas slot for small deformers
+    const float BowWaveAftOffset = 0.35f; // fraction of bowWaveSize.y the wave sits aft of the bow tip
+    const float WaterDecalWindowSize = 30f; // metres; the shared per-boat decal region on the WaterSurface
+
+    // Migration shader property names, replicated from HDRP's own legacy
+    // foam-generator and deformer migration steps (see HDRP package,
+    // Runtime/Water/WaterDecal/Legacy/) -- see BuildFoamMaterial/
+    // BuildBowWaveMaterial below.
+    const string TypeProperty = "_TYPE";
+    const string AffectDeformationProperty = "_AffectDeformation";
+    const string AffectFoamProperty = "_AffectFoam";
+    const string BlendDistanceProperty = "_Blend_Distance";
+    const string ElevationProperty = "_Elevation";
+    const float ShaderTypeRectangle = 1f; // migration shader's shape code: 0 round, 1 rectangular, 2 bow wave, 3 shore wave, 4 texture
+    const float ShaderTypeBowWave = 2f;
 
     Transform _boat;
     Transform _bow;
     ActuatorAnimator _animator;
     WaterSurface _water;
-    WaterFoamGenerator _portFoam;
-    WaterFoamGenerator _starboardFoam;
-    GameObject _sternFoamObject;
-    WaterFoamGenerator _sternFoam;
-    GameObject _bowFoamObject;
-    WaterFoamGenerator _bowFoam;
-    GameObject _bowWaveObject;
-    WaterDeformer _bowWave;
+    GameObject _wakeDecalObject;
+    WaterDecal _wakeDecal;
+    GameObject _bowWaveDecalObject;
+    WaterDecal _bowWaveDecal;
     Vector3 _lastPosition;
     Vector3 _forward;
-    Vector3 _crestOrigin;
-    Vector3 _crestForward;
-    Vector3 _crestRight;
     float _speed;
-    float _crestAge;
-    float _crestPeriod;
-    float _crestLength;
-    float _crestStrength;
-    bool _crestActive;
 
     void Start()
     {
         if (refSpeed <= 0f || minSpeed < 0f || maxSpeed <= 0f ||
-            minWakePeriod <= 0f || maxWakePeriod < minWakePeriod ||
-            minWakeLength < 0f || maxWakeLength < minWakeLength ||
-            wakeAngle < 0f || wakeAngle >= 90f ||
-            wakeBrushSize.x <= 0f || wakeBrushSize.y <= 0f ||
-            maxDimmer < 0f || maxDimmer > 1f || smoothing < 0f ||
-            sternFoamSize.x <= 0f || sternFoamSize.y <= 0f ||
-            sternFoamDimmer < 0f || sternFoamDimmer > 1f ||
-            bowFoamSize.x <= 0f || bowFoamSize.y <= 0f ||
-            bowFoamDimmer < 0f || bowFoamDimmer > 1f ||
+            smoothing < 0f || maxDimmer < 0f || maxDimmer > 1f ||
+            wakeRegionSize.x <= 0f || wakeRegionSize.y <= 0f ||
+            wakeAheadOfBow < 0f || wakeAheadOfBow > wakeRegionSize.y ||
+            wakeResolution.x <= 0 || wakeResolution.y <= 0 ||
             bowWaveSize.x <= 0f || bowWaveSize.y <= 0f ||
             bowWaveDepth < 0f || bowWaveElevation < 0f)
         {
@@ -74,31 +75,36 @@ public class NativeFoamWakeController : MonoBehaviour
         _bow = FindPart(_boat, "BowNose");
         _animator = _boat.GetComponent<ActuatorAnimator>();
         _water = FindFirstObjectByType<WaterSurface>();
-        WaterFoamGenerator[] generators =
-            GetComponentsInChildren<WaterFoamGenerator>(true);
-        if (_bow == null || _water == null || generators.Length < 2)
+        if (_bow == null || _water == null)
         {
             Debug.LogError(
-                "NativeFoamWakeController: BowNose, WaterSurface or foam " +
-                "generators missing — disabling.");
+                "NativeFoamWakeController: BowNose or WaterSurface " +
+                "missing — disabling.");
             enabled = false;
             return;
         }
 
-        _portFoam = generators[0];
-        _starboardFoam = generators[1];
-        ConfigureWakeBrush(_portFoam);
-        ConfigureWakeBrush(_starboardFoam);
-        MakeSternFoam();
-        MakeBowFoam();
-        MakeBowWave();
+        Shader migrationShader = FindMigrationShader();
+        if (migrationShader == null)
+        {
+            Debug.LogError(
+                "NativeFoamWakeController: water decal migration shader " +
+                "unreachable — disabling.");
+            enabled = false;
+            return;
+        }
+
+        AnchorWaterDecalWindow();
+        MakeWakeDecal(migrationShader);
+        MakeBowWaveDecal(migrationShader);
 
         _lastPosition = _boat.position;
         _forward = CurrentForward(_boat.right);
-        UpdateBowEffects(_forward, 0f);
+        UpdateWakeDecal(_forward, 0f);
+        UpdateBowWaveDecal(_forward, 0f);
 
         // ponytail: disable after a full Start rather than skip building the
-        // foam objects, so a later re-enable (RenderBudget toggling fx back on)
+        // decal objects, so a later re-enable (RenderBudget toggling fx back on)
         // needs no re-init path -- the teleport rejection in Update() already
         // absorbs the stale _lastPosition from time spent disabled.
         if (!RenderBudget.EffectsEnabled)
@@ -119,7 +125,6 @@ public class NativeFoamWakeController : MonoBehaviour
             // Keep _speed: a rejected sample is a missing measurement, not a stop.
             // Zeroing it extinguished the foam whenever the renderer fell behind
             // the pose stream, and the boat then read as physically stopped.
-            StopCrest();
             distance = 0f;
         }
         else
@@ -136,142 +141,142 @@ public class NativeFoamWakeController : MonoBehaviour
             ? WakeMath.WakeStrength(_speed, refSpeed)
             : 0f;
 
-        if (strength > 0f)
-        {
-            if (!_crestActive || _crestAge >= _crestPeriod)
-                BeginCrest(strength);
-            UpdateCrest();
-            _crestAge += Time.deltaTime;
-        }
-        else
-            StopCrest();
-
-        UpdateBowEffects(_forward, strength);
-        UpdateSternFoam(_forward, strength);
+        UpdateWakeDecal(_forward, strength);
+        UpdateBowWaveDecal(_forward, strength);
     }
 
-    void ConfigureWakeBrush(WaterFoamGenerator generator)
+    // Resolves the migration shader HDRP's own legacy foam-generator and
+    // deformer components use to rebuild themselves as a WaterDecal.
+    // WaterSystemRuntimeResources DOES ship in Player builds -- HDRP's own
+    // water system reads it every frame with no UNITY_EDITOR guard (see
+    // HDRenderPipeline.WaterSystem.cs: `m_RuntimeResources =
+    // GraphicsSettings.GetRenderPipelineSettings<WaterSystemRuntimeResources>();`
+    // in the WaterSystem constructor). But the type is `internal` to
+    // Unity.RenderPipelines.HighDefinition.Runtime with no InternalsVisibleTo
+    // grant for Assembly-CSharp, so it cannot be named here -- reflection is
+    // the only way to call the generic accessor with that type argument.
+    // Shader.Find was ruled out: the shader's ShaderGraph "Path" is
+    // "HDRP/Water", the exact same value shared by Water.shadergraph and
+    // Water Decal.shadergraph -- Shader.Find("HDRP/Water") could silently
+    // resolve to either of those instead.
+    static Shader FindMigrationShader()
     {
-        generator.type = WaterFoamGeneratorType.Disk;
-        generator.texture = null;
-        generator.regionSize = wakeBrushSize;
-        generator.surfaceFoamDimmer = 0f;
-        generator.deepFoamDimmer = 0f;
-        generator.enabled = true;
+        Type resourcesType = Type.GetType(
+            "UnityEngine.Rendering.HighDefinition.WaterSystemRuntimeResources, " +
+            "Unity.RenderPipelines.HighDefinition.Runtime");
+        if (resourcesType == null) return null;
+
+        MethodInfo accessor = typeof(GraphicsSettings).GetMethod(
+            "GetRenderPipelineSettings", BindingFlags.Public | BindingFlags.Static);
+        object resources = accessor
+            ?.MakeGenericMethod(resourcesType)
+            .Invoke(null, null);
+        if (resources == null) return null;
+
+        return resourcesType
+            .GetProperty("waterDecalMigrationShader")
+            ?.GetValue(resources) as Shader;
     }
 
-    void BeginCrest(float strength)
+    void AnchorWaterDecalWindow()
     {
-        _crestOrigin = transform.position;
-        _crestOrigin.y = _water.transform.position.y;
-        _crestForward = _forward;
-        _crestRight =
-            Vector3.Cross(Vector3.up, _crestForward).normalized;
-        _crestPeriod = WakeMath.WakePeriod(
-            _speed, minWakePeriod, maxWakePeriod);
-        _crestLength = WakeMath.WakeLength(
-            _speed, refSpeed, minWakeLength, maxWakeLength);
-        _crestStrength = strength;
-        _crestAge = 0f;
-        _crestActive = _crestPeriod > 0f;
+        _water.decalRegionAnchor = transform;
+        _water.decalRegionSize =
+            new Vector2(WaterDecalWindowSize, WaterDecalWindowSize);
+        if (_water.foamResolution < WaterSurface.WaterDecalRegionResolution.Resolution1024)
+            _water.foamResolution = WaterSurface.WaterDecalRegionResolution.Resolution1024;
+        if (_water.deformationRes < WaterSurface.WaterDecalRegionResolution.Resolution1024)
+            _water.deformationRes = WaterSurface.WaterDecalRegionResolution.Resolution1024;
     }
 
-    void UpdateCrest()
+    void MakeWakeDecal(Shader migrationShader)
     {
-        float progress = Mathf.Clamp01(_crestAge / _crestPeriod);
-        float distance = _crestLength * progress;
-        Vector3 center = _crestOrigin - _crestForward * distance;
-        Vector3 side =
-            _crestRight * distance *
-            Mathf.Tan(wakeAngle * Mathf.Deg2Rad);
-        Quaternion rotation =
-            Quaternion.LookRotation(_crestForward, Vector3.up);
-
-        _portFoam.transform.SetPositionAndRotation(
-            center - side, rotation);
-        _starboardFoam.transform.SetPositionAndRotation(
-            center + side, rotation);
-
-        float fade = Mathf.Lerp(
-            0.25f, 1f, WakeMath.Fade(_crestAge, _crestPeriod));
-        float dimmer = maxDimmer * _crestStrength * fade;
-        _portFoam.surfaceFoamDimmer = dimmer;
-        _starboardFoam.surfaceFoamDimmer = dimmer;
+        _wakeDecalObject = new GameObject("WakeDecal");
+        _wakeDecalObject.transform.SetParent(_boat, false);
+        _wakeDecal = _wakeDecalObject.AddComponent<WaterDecal>();
+        _wakeDecal.regionSize = wakeRegionSize;
+        _wakeDecal.resolution = wakeResolution;
+        // Realtime: parented to a moving boat, the atlas slot must be
+        // re-rendered every frame, not once at load like a static decal.
+        _wakeDecal.updateMode = CustomRenderTextureUpdateMode.Realtime;
+        _wakeDecal.material = BuildFoamMaterial(migrationShader, _wakeDecalObject.name);
+        _wakeDecal.surfaceFoamDimmer = 0f;
+        _wakeDecal.deepFoamDimmer = 0f;
     }
 
-    void StopCrest()
+    void MakeBowWaveDecal(Shader migrationShader)
     {
-        _crestActive = false;
-        if (_portFoam != null) _portFoam.surfaceFoamDimmer = 0f;
-        if (_starboardFoam != null)
-            _starboardFoam.surfaceFoamDimmer = 0f;
+        _bowWaveDecalObject = new GameObject("BowWaveDecal");
+        _bowWaveDecalObject.transform.SetParent(_boat, false);
+        _bowWaveDecal = _bowWaveDecalObject.AddComponent<WaterDecal>();
+        _bowWaveDecal.regionSize = bowWaveSize;
+        _bowWaveDecal.resolution =
+            new Vector2Int(BowWaveResolution, BowWaveResolution);
+        _bowWaveDecal.updateMode = CustomRenderTextureUpdateMode.Realtime;
+        _bowWaveDecal.material = BuildBowWaveMaterial(migrationShader, _bowWaveDecalObject.name);
+        _bowWaveDecal.amplitude = 0f;
+        _bowWaveDecal.surfaceFoamDimmer = 0f;
+        _bowWaveDecal.deepFoamDimmer = 0f;
+        _bowWaveDecal.enabled = false;
     }
 
-    void MakeBowFoam()
+    // Replicates the legacy foam-generator migration's ConvertToDecal step
+    // for a Rectangle-type foam generator: disable deformation, hard-edged
+    // rectangle (no blend falloff), shape code 1.
+    Material BuildFoamMaterial(Shader migrationShader, string name)
     {
-        _bowFoamObject = new GameObject("NativeBowFoam");
-        _bowFoamObject.transform.SetParent(_boat, false);
-        _bowFoam = _bowFoamObject.AddComponent<WaterFoamGenerator>();
-        _bowFoam.type = WaterFoamGeneratorType.Disk;
-        _bowFoam.regionSize = bowFoamSize;
-        _bowFoam.surfaceFoamDimmer = 0f;
-        _bowFoam.deepFoamDimmer = 0f;
+        var material = new Material(migrationShader) { name = name };
+        material.SetFloat(AffectDeformationProperty, 0f);
+        material.SetFloat(TypeProperty, ShaderTypeRectangle);
+        material.SetVector(BlendDistanceProperty, Vector4.zero);
+        return material;
     }
 
-    void MakeSternFoam()
+    // Replicates the legacy deformer migration's Awake step for a BowWave-type
+    // deformer: disable foam, shape code 2, and bake the elevation-to-amplitude
+    // ratio the legacy code computed from the deformer's own serialized
+    // amplitude -- bowWaveDepth is that same reference amplitude here.
+    Material BuildBowWaveMaterial(Shader migrationShader, string name)
     {
-        _sternFoamObject = new GameObject("NativeSternFoam");
-        _sternFoamObject.transform.SetParent(_boat, false);
-        _sternFoam = _sternFoamObject.AddComponent<WaterFoamGenerator>();
-        _sternFoam.type = WaterFoamGeneratorType.Disk;
-        _sternFoam.regionSize = sternFoamSize;
-        _sternFoam.surfaceFoamDimmer = 0f;
-        _sternFoam.deepFoamDimmer = 0f;
+        var material = new Material(migrationShader) { name = name };
+        material.SetFloat(AffectFoamProperty, 0f);
+        material.SetFloat(TypeProperty, ShaderTypeBowWave);
+        material.SetFloat(
+            ElevationProperty, ElevationRatio(bowWaveElevation, bowWaveDepth));
+        return material;
     }
 
-    void MakeBowWave()
-    {
-        _bowWaveObject = new GameObject("NativeBowWave");
-        _bowWaveObject.transform.SetParent(_boat, false);
-        _bowWave = _bowWaveObject.AddComponent<WaterDeformer>();
-        _bowWave.type = WaterDeformerType.BowWave;
-        _bowWave.regionSize = bowWaveSize;
-        _bowWave.amplitude = 0f;
-        _bowWave.bowWaveElevation = 0f;
-        _bowWave.surfaceFoamDimmer = 0f;
-        _bowWave.deepFoamDimmer = 0f;
-        _bowWave.enabled = false;
-    }
+    // Same divide-by-zero guard as the legacy deformer migration's
+    // `bowWaveElevation / (amplitude != 0.0f ? amplitude : 1)`.
+    static float ElevationRatio(float elevation, float depth) =>
+        depth != 0f ? elevation / depth : elevation;
 
-    void UpdateBowEffects(Vector3 forward, float strength)
+    void UpdateWakeDecal(Vector3 forward, float strength)
     {
         Vector3 bow = _bow.position;
         bow.y = _water.transform.position.y;
-        Quaternion rotation = Quaternion.LookRotation(forward, Vector3.up);
-        _bowFoam.transform.SetPositionAndRotation(bow, rotation);
-        _bowFoam.surfaceFoamDimmer = bowFoamDimmer * strength;
+        Vector3 center = bow -
+            forward * (wakeRegionSize.y * 0.5f - wakeAheadOfBow);
+        _wakeDecalObject.transform.SetPositionAndRotation(
+            center, Quaternion.LookRotation(forward, Vector3.up));
+        _wakeDecal.surfaceFoamDimmer = maxDimmer * strength;
+    }
 
+    void UpdateBowWaveDecal(Vector3 forward, float strength)
+    {
         if (strength <= 0f)
         {
-            _bowWave.enabled = false;
+            _bowWaveDecal.enabled = false;
             return;
         }
 
-        _bowWaveObject.transform.SetPositionAndRotation(
-            bow - forward * (0.35f * bowWaveSize.y),
+        Vector3 bow = _bow.position;
+        bow.y = _water.transform.position.y;
+        _bowWaveDecalObject.transform.SetPositionAndRotation(
+            bow - forward * (BowWaveAftOffset * bowWaveSize.y),
             Quaternion.LookRotation(-forward, Vector3.up));
-        _bowWave.amplitude = -bowWaveDepth * strength;
-        _bowWave.bowWaveElevation = bowWaveElevation * strength;
-        _bowWave.enabled = true;
-    }
-
-    void UpdateSternFoam(Vector3 forward, float strength)
-    {
-        Vector3 stern = transform.position;
-        stern.y = _water.transform.position.y;
-        _sternFoam.transform.SetPositionAndRotation(
-            stern, Quaternion.LookRotation(forward, Vector3.up));
-        _sternFoam.surfaceFoamDimmer = sternFoamDimmer * strength;
+        _bowWaveDecal.amplitude = -bowWaveDepth * strength;
+        _bowWaveDecal.enabled = true;
     }
 
     Vector3 CurrentForward(Vector3 fallback)
@@ -302,16 +307,13 @@ public class NativeFoamWakeController : MonoBehaviour
 
     void OnDisable()
     {
-        StopCrest();
-        if (_sternFoam != null) _sternFoam.surfaceFoamDimmer = 0f;
-        if (_bowFoam != null) _bowFoam.surfaceFoamDimmer = 0f;
-        if (_bowWave != null) _bowWave.enabled = false;
+        if (_wakeDecal != null) _wakeDecal.surfaceFoamDimmer = 0f;
+        if (_bowWaveDecal != null) _bowWaveDecal.enabled = false;
     }
 
     void OnDestroy()
     {
-        if (_sternFoamObject != null) Destroy(_sternFoamObject);
-        if (_bowFoamObject != null) Destroy(_bowFoamObject);
-        if (_bowWaveObject != null) Destroy(_bowWaveObject);
+        if (_wakeDecalObject != null) Destroy(_wakeDecalObject);
+        if (_bowWaveDecalObject != null) Destroy(_bowWaveDecalObject);
     }
 }

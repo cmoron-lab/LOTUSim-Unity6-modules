@@ -158,6 +158,29 @@ public class ManualHelmDecisionTests
     }
 }
 
+public class NativeFoamWakeControllerTests
+{
+    static float ElevationRatio(float elevation, float depth)
+    {
+        System.Type controller = System.Type.GetType(
+            "NativeFoamWakeController, Assembly-CSharp");
+        Assert.IsNotNull(controller);
+        MethodInfo method = controller.GetMethod(
+            "ElevationRatio", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.IsNotNull(method);
+        return (float)method.Invoke(null, new object[] { elevation, depth });
+    }
+
+    [TestCase(0.1f, 0.12f, 0.8333333f)]
+    [TestCase(0.1f, 0f, 0.1f)]
+    [TestCase(0f, 0.12f, 0f)]
+    public void ElevationRatioGuardsDivideByZero(
+        float elevation, float depth, float expected)
+    {
+        Assert.AreEqual(expected, ElevationRatio(elevation, depth), 1e-4f);
+    }
+}
+
 [TestFixture]
 public class SailVisualMathTests
 {

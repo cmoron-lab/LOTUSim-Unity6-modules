@@ -141,19 +141,6 @@ public class WakeMathTests
         Assert.AreEqual(6.21875f, footprint.y, Eps);
     }
 
-    [TestCase(0f, 1f)]
-    [TestCase(0.83556345f, 1f)]
-    [TestCase(2.08890863f, 0.5f)]
-    [TestCase(3.34225380f, 0f)]
-    public void CurvatureFadesAFieldThatCannotFollowTheTurn(
-        float yawRate, float expected)
-    {
-        Assert.AreEqual(
-            expected,
-            WakeMath.CurvatureFade(6f, yawRate, 0.35f, 0.04f),
-            Eps);
-    }
-
     [TestCase(0f, 0.25f, 0f)]
     [TestCase(0.02f, 0f, 1f)]
     [TestCase(0.25f, 0.25f, 0.6321206f)]

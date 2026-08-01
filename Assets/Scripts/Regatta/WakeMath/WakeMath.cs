@@ -129,18 +129,6 @@ public static class WakeMath
         return new Vector2(width, aft + bow);
     }
 
-    public static float CurvatureFade(
-        float wakeExtent, float yawRateDegrees, float speed, float minSpeed)
-    {
-        if (wakeExtent <= 0f || speed <= 0f || minSpeed <= 0f)
-            return 0f;
-
-        float curvature = wakeExtent * Mathf.Abs(yawRateDegrees) *
-            Mathf.Deg2Rad / Mathf.Max(speed, minSpeed);
-        float turn = Mathf.InverseLerp(0.25f, 1f, curvature);
-        return 1f - Mathf.SmoothStep(0f, 1f, turn);
-    }
-
     public static float SmoothingBlend(float deltaTime, float timeConstant)
     {
         if (deltaTime <= 0f) return 0f;

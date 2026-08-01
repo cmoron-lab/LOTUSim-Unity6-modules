@@ -85,7 +85,7 @@ public class WakeAssetTests
             serialized.FindProperty("waveReadabilityGain").floatValue, Eps);
         Assert.AreEqual(0.04f,
             serialized.FindProperty("maxWaveAmplitude").floatValue, Eps);
-        Assert.AreEqual(6f,
+        Assert.AreEqual(2f,
             serialized.FindProperty("wakeExtentInHulls").floatValue, Eps);
         Assert.AreEqual(new Vector2(0.4f, 0.75f),
             serialized.FindProperty("sternFoamSize").vector2Value);
@@ -99,6 +99,51 @@ public class WakeAssetTests
         Assert.IsNull(serialized.FindProperty("crestWaveDepth"));
         Assert.IsNull(serialized.FindProperty("wakeBrushSize"));
         Assert.IsNull(serialized.FindProperty("bowWaveDepth"));
+    }
+
+    [Test]
+    public void FocusV2SerializesBoundedConvectedWaveHistory()
+    {
+        var serialized = new SerializedObject(ControllerOnFocusV2());
+        SerializedProperty packetShader =
+            serialized.FindProperty("wavePacketShader");
+
+        Assert.IsNotNull(packetShader);
+        Assert.IsNotNull(packetShader.objectReferenceValue);
+        Assert.AreEqual(
+            "LOTUSim/WakePacket",
+            ((Shader)packetShader.objectReferenceValue).name);
+        Assert.AreEqual(9f,
+            serialized.FindProperty("packetLifetime").floatValue, Eps);
+        Assert.AreEqual(7f,
+            serialized.FindProperty("packetFadeStart").floatValue, Eps);
+        Assert.AreEqual(0.10f,
+            serialized.FindProperty("packetMinSpacing").floatValue, Eps);
+        Assert.AreEqual(0.20f,
+            serialized.FindProperty("packetMaxSpacing").floatValue, Eps);
+        Assert.AreEqual(0.4f,
+            serialized.FindProperty("packetAmplitudeScale").floatValue, Eps);
+        Assert.AreEqual(0.016f,
+            serialized.FindProperty("maxPacketAmplitude").floatValue, Eps);
+        Assert.AreEqual(
+            35, ControllerConstant("RuntimeWaterDecalCount"));
+    }
+
+    [TestCase("Assets/Settings/HDRP Balanced.asset")]
+    [TestCase("Assets/Settings/HDRP High Fidelity.asset")]
+    [TestCase("Assets/Settings/HDRP Performant.asset")]
+    public void WakeHistoryFitsConfiguredWaterDecalBudget(string path)
+    {
+        Object asset = AssetDatabase.LoadMainAssetAtPath(path);
+        Assert.IsNotNull(asset);
+        SerializedProperty limit = new SerializedObject(asset)
+            .FindProperty(
+                "m_RenderPipelineSettings.maximumWaterDecalCount");
+        Assert.IsNotNull(limit, path);
+        Assert.GreaterOrEqual(
+            limit.intValue,
+            ControllerConstant("RuntimeWaterDecalCount"),
+            path);
     }
 
     [Test]
@@ -164,5 +209,19 @@ public class WakeAssetTests
 
         Assert.Fail("NativeFoamWakeController missing from focus_v2 prefab");
         return null;
+    }
+
+    static int ControllerConstant(string name)
+    {
+        System.Type controller =
+            System.Type.GetType(
+                "NativeFoamWakeController, Assembly-CSharp");
+        Assert.IsNotNull(controller);
+        var field = controller.GetField(
+            name,
+            System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static);
+        Assert.IsNotNull(field);
+        return (int)field.GetRawConstantValue();
     }
 }

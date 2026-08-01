@@ -30,10 +30,6 @@ regatta-only slice and lets Unity 6 do the one migration that matters.
 - `Assets/Editor/BuildRegatta.cs` — **working-tree version**, not HEAD: it has the
   Addressables content-build step (`AddressableAssetSettings.BuildPlayerContent`) that
   HEAD is missing.
-- `Assets/Resources/RegattaWakeDecal.mat` — the *only* asset actually reached through
-  `Resources.Load` in the ported scripts (`WakeEmitter.cs`). `RegattaSpray.mat`, which
-  also lived in `Assets/Resources/`, is not referenced by any copied script or scene
-  and was left out.
 - `Assets/RosMessages/Lotusim/` — **added beyond the original copy list.** The ported
   `lotusim_interface` scripts do `using RosMessageTypes.Lotusim;` — without this folder
   the project does not compile. The other message sets that live in
@@ -99,7 +95,9 @@ Built from two things: what the source manifest listed for a dependency actually
 | `com.unity.inputsystem` | 1.14.0 | `using UnityEngine.InputSystem` in camera scripts |
 | `com.unity.textmeshpro` | 3.0.6 | `using TMPro` in `RegattaHud.cs` |
 | `com.unity.ext.nunit` | 2.0.3 | pairs with `test-framework` for `NUnit.Framework` in `Assets/Tests` |
-| `com.unity.addressables` | 2.3.1 | used by `BuildRegatta.cs` and the boat's runtime spawn path. **Not locally verified** — no bundled copy and no network access from this machine during the port; Unity's Package Manager will offer the actual current 2.x on first resolve, adjust the pin to match. |
+| `com.unity.addressables` | 2.3.1 | used by `BuildRegatta.cs` and the boat's runtime spawn path; resolved locally by Unity 6000.3.21f1 |
+| `com.unity.ai.assistant` | 2.17.0-pre.1 | editor-only Unity AI/MCP tooling used during development |
+| `com.unity.ai.inference` | 2.6.1 | direct dependency installed with the Unity AI tooling |
 | `com.unity.robotics.ros-tcp-connector` | git URL | see above |
 
 Everything else in the source manifest (Photon, XR, Ultraleap, terrain-tools, recorder,
@@ -143,11 +141,43 @@ pulled in automatically. Add anything back if the Unity 6 import complains.
 1. Open with Unity Hub → `6000.3.21f1`, this project folder.
 2. Let the editor finish importing and migrating serialized assets (HDRP 15→17,
    scene format). This takes a while on first open — don't interrupt it.
-3. Window → General → Test Runner → EditMode → Run All. Expect
-   `RenderBudgetTests` and `WakeMathTests` green.
+3. Window → General → Test Runner → EditMode → Run All. Expect all tests green,
+   including `WakeAssetTests`, `RenderBudgetTests`, and `WakeMathTests`.
 4. Open `Assets/Scenes/Regatta/Regatta.unity`, enter Play mode, confirm the water
    surface renders (this is the HDRP 15→17 risk above — check visually, not just
    for console errors).
 5. If the Console shows missing-package compile errors, check the manifest table
    above first — most likely candidates are `com.unity.addressables` needing a
    version bump, or a transitive HDRP dependency Unity 6 didn't pull in automatically.
+
+## Wake development and verification
+
+`NativeFoamWakeController` is the only wake implementation. It stamps foam and bow
+deformation into HDRP's persistent `WaterSurface` buffers; the prefab serializes the
+shader explicitly so player builds cannot strip it. The controller also owns the
+30 m foam region anchor. This is intentionally calibrated for the current one-boat
+scenario; multiple boats would need an explicit shared-region design.
+
+Use `LOTUSim/Build Wake Test Scene` to regenerate `Assets/Scenes/WakeTest.unity`.
+The scene is ROS-free and drives the boat through a straight run and S-turns. Keep
+the Unity editor focused during Play: an unfocused editor throttles this project and
+can stop the scene from advancing. `LOTUSim/Game View Scale 0.5x` reduces Retina HDRP
+cost; `LOTUSim/Script Changes While Playing = Stop And Recompile` avoids zombie Play
+sessions after script edits.
+
+For live integration, start the sibling project with:
+
+```sh
+cd ../LOTUSim-regatta
+UNITY=1 ./scripts/run_regatta.sh 3600 hold
+```
+
+For headless EditMode verification, do not combine `-runTests` with `-quit` on this
+Unity version:
+
+```sh
+/Applications/Unity/Hub/Editor/6000.3.21f1/Unity.app/Contents/MacOS/Unity \
+  -batchmode -nographics -projectPath "$PWD" -runTests -testPlatform EditMode \
+  -testResults /tmp/lotusim-unity6-editmode.xml \
+  -logFile /tmp/lotusim-unity6-editmode.log
+```

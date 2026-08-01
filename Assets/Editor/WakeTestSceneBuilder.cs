@@ -12,7 +12,10 @@ public static class WakeTestSceneBuilder
     const string SourceScene = "Assets/Scenes/Regatta/Regatta.unity";
     const string TargetScene = "Assets/Scenes/WakeTest.unity";
     const string BoatPrefab = "Assets/models/focus_v2/focus_v2.prefab";
-    static readonly string[] RosObjects = { "LotusimInterface", "World Script", "RegattaHud" };
+    static readonly string[] RosObjects = {
+        "LotusimInterface", "World Script", "RegattaHud",
+        "WindSliderController"
+    };
 
     [MenuItem("LOTUSim/Build Wake Test Scene")]
     public static void Build()
@@ -31,7 +34,11 @@ public static class WakeTestSceneBuilder
         var boat = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         boat.name = "focus_v2";
         boat.transform.position = new Vector3(5f, 0f, 5f); // clear of the start buoy
+        var animator = boat.GetComponent<ActuatorAnimator>();
+        if (animator != null) Object.DestroyImmediate(animator);
         boat.AddComponent<WakeTestDriver>();
+        var cameraRig = Object.FindFirstObjectByType<RegattaCameraRig>();
+        if (cameraRig != null) cameraRig.targetName = boat.name;
 
         EditorSceneManager.SaveScene(scene, TargetScene);
         Debug.Log($"[WakeTestSceneBuilder] saved {TargetScene}");

@@ -15,7 +15,7 @@ public class NativeFoamWakeController : MonoBehaviour
 {
     // ponytail: four foam stamps per boat fit the current single-boat
     // scenario; revisit before exceeding HDRP's global water decal budget.
-    public Shader foamStampShader;   // LOTUSim/WakeFoamStamp; serialized so it lands in player builds
+    public Shader foamStampShader;
 
     public float refSpeed = 0.8f;
     public float minSpeed = 0.04f;
@@ -86,9 +86,6 @@ public class NativeFoamWakeController : MonoBehaviour
             enabled = false;
             return;
         }
-
-        if (foamStampShader == null)
-            foamStampShader = Shader.Find("LOTUSim/WakeFoamStamp");
 
         _boat = transform.parent ? transform.parent : transform;
         _bow = FindPart(_boat, "BowNose");

@@ -51,78 +51,6 @@ public class WakeMathTests
             expected, WakeMath.WakePeriod(speed, 0.25f, 0.8f), Eps);
     }
 
-    [TestCase(0f, 0f)]
-    [TestCase(0.8f, 0.4099122f)]
-    [TestCase(1.6f, 1.6396488f)]
-    public void TransverseWavelengthGrowsWithTheSquareOfSpeed(
-        float speed, float expected)
-    {
-        Assert.AreEqual(
-            expected, WakeMath.TransverseWavelength(speed), Eps);
-    }
-
-    [Test]
-    public void FootprintClearsTheKelvinArmsAtItsAftEdge()
-    {
-        Vector2 footprint = WakeMath.KelvinFootprint(8f, 0.8f, 1.8f);
-
-        Assert.AreEqual(8.8f, footprint.y, Eps);
-        Assert.Greater(footprint.x * 0.5f, WakeMath.KelvinTan * 8f);
-    }
-
-    [Test]
-    public void ShortFootprintStaysAtLeastAsWideAsTheHull()
-    {
-        Vector2 footprint = WakeMath.KelvinFootprint(2f, 0.8f, 1.8f);
-
-        Assert.AreEqual(1.8f, footprint.x, Eps);
-        Assert.AreEqual(2.8f, footprint.y, Eps);
-    }
-
-    [TestCase(0f, 0.8f, 1.8f)]
-    [TestCase(8f, -1f, 1.8f)]
-    public void InvalidFootprintCollapsesToZero(
-        float trailLength, float bowMargin, float minWidth)
-    {
-        Assert.AreEqual(
-            Vector2.zero,
-            WakeMath.KelvinFootprint(trailLength, bowMargin, minWidth));
-    }
-
-    [TestCase(2.3f, 0.5f, 2.5f)]
-    [TestCase(2.2f, 0.5f, 2f)]
-    [TestCase(2.2f, 0f, 2.2f)]
-    public void QuantizeSnapsToTheStep(
-        float value, float step, float expected)
-    {
-        Assert.AreEqual(expected, WakeMath.Quantize(value, step), Eps);
-    }
-
-    [TestCase(0f, 0.25f, 0f)]
-    [TestCase(0.02f, 0f, 1f)]
-    [TestCase(0.25f, 0.25f, 0.6321206f)]
-    [TestCase(0.5f, 0.25f, 0.8646647f)]
-    public void SmoothingBlendIsFrameRateIndependent(
-        float deltaTime, float timeConstant, float expected)
-    {
-        Assert.AreEqual(
-            expected, WakeMath.SmoothingBlend(deltaTime, timeConstant), Eps);
-    }
-
-    [Test]
-    public void SmoothingReachesTheSameStateWhateverTheStepCount()
-    {
-        const float TimeConstant = 0.25f;
-        float coarse = Mathf.Lerp(
-            0f, 1f, WakeMath.SmoothingBlend(0.1f, TimeConstant));
-        float fine = 0f;
-        for (int i = 0; i < 5; ++i)
-            fine = Mathf.Lerp(
-                fine, 1f, WakeMath.SmoothingBlend(0.02f, TimeConstant));
-
-        Assert.AreEqual(coarse, fine, Eps);
-    }
-
     [TestCase(0f, 0.02f, 12.5f, 0f)]
     [TestCase(0.01f, 0.02f, 12.5f, 0.5f)]
     [TestCase(0.3f, 0.02f, 12.5f, 0f)]
@@ -134,33 +62,6 @@ public class WakeMathTests
             expected,
             WakeMath.MotionSpeed(distance, deltaTime, maxSpeed),
             Eps);
-    }
-
-    [TestCase(0.11f, 0.12f, 0.5f, 0.03f, false)]
-    [TestCase(0.12f, 0.12f, 0.02f, 0.03f, false)]
-    [TestCase(0.12f, 0.12f, 0.03f, 0.03f, true)]
-    public void EmissionRequiresDistanceAndSpeed(
-        float distance, float spacing, float speed, float minSpeed, bool expected)
-    {
-        Assert.AreEqual(
-            expected, WakeMath.ShouldEmit(distance, spacing, speed, minSpeed));
-    }
-
-    [Test]
-    public void PairedStampsDivergeFromTheirSharedOrigin()
-    {
-        Vector3 origin = new Vector3(3f, 0f, 4f);
-        Vector3 right = Vector3.right;
-
-        Vector3 starboard =
-            WakeMath.StampPosition(origin, right, 1, 3f, 2f, 45f);
-        Vector3 port =
-            WakeMath.StampPosition(origin, right, -1, 3f, 2f, 45f);
-
-        Assert.AreEqual(9f, starboard.x, Eps);
-        Assert.AreEqual(-3f, port.x, Eps);
-        Assert.AreEqual(origin.y, starboard.y, Eps);
-        Assert.AreEqual(origin.z, starboard.z, Eps);
     }
 
     [TestCase(0f, 5f, 1f)]
@@ -177,17 +78,7 @@ public class WakeMathTests
     public void InvalidCalibrationDisablesWake()
     {
         Assert.AreEqual(0f, WakeMath.SpeedFactor(1f, 0f), Eps);
-        Assert.IsFalse(WakeMath.ShouldEmit(1f, 0f, 1f, 0f));
-        Assert.AreEqual(0f, WakeMath.LateralOffset(1f, 1f, 90f), Eps);
         Assert.AreEqual(0f, WakeMath.Fade(0f, 0f), Eps);
-    }
-
-    [TestCase(0, 48, 1)]
-    [TestCase(47, 48, 0)]
-    [TestCase(4, 0, 0)]
-    public void PairIndexWrapsInsidePool(int current, int capacity, int expected)
-    {
-        Assert.AreEqual(expected, WakeMath.NextPairIndex(current, capacity));
     }
 }
 

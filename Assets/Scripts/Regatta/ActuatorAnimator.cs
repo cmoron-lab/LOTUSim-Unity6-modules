@@ -49,9 +49,6 @@ public class ActuatorAnimator : MonoBehaviour
         "FilledPort", "FilledStarboard", "RipplePort", "RippleStarboard"
     };
 
-    // Read by WakeEmitter: spares a second subscription and a duplicate parse.
-    public float RudderAngle => _rudderAngle;
-
     // Read by RegattaCameraRig: the hull's bow axis (Hull -> BowNose), flattened.
     // Convention-free like the sail-side test below; zero until the parts exist.
     public Vector3 BowAxis

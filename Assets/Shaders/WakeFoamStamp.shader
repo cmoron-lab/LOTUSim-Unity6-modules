@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Cyril Moron — EPL-2.0
 //
 // Foam/deformation stamp for the world-anchored wake, rendered as an HDRP
-// water decal. Same contract as LOTUSim/WakeDecal (see that file's header):
-// ShaderGraphTargetId tag, _Affect* culling floats, passes looked up BY NAME
+// water decal. WaterDecal expects a ShaderGraphTargetId tag, _Affect* culling
+// floats, and passes looked up BY NAME
 // ("Deformation", "Foam"), slot format R16G16B16A16_SNorm.
 //
 // The Foam pass injects into HDRP's persistent, exponentially attenuated
@@ -30,7 +30,7 @@ Shader "LOTUSim/WakeFoamStamp"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
 
     // Plain globals, not a UnityPerMaterial cbuffer: the compositor issues a
-    // bare DrawProcedural with a MaterialPropertyBlock (see WakeDecal.shader).
+    // bare DrawProcedural with a MaterialPropertyBlock.
     float _DeformHeight;
 
     struct Attributes

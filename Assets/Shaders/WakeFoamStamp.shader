@@ -1,22 +1,19 @@
 // Copyright (c) 2026 Cyril Moron — EPL-2.0
 //
-// Foam/deformation stamp for the world-anchored wake, rendered as an HDRP
+// Foam stamp for the world-anchored wake, rendered as an HDRP
 // water decal. WaterDecal expects a ShaderGraphTargetId tag, _Affect* culling
-// floats, and passes looked up BY NAME
-// ("Deformation", "Foam"), slot format R16G16B16A16_SNorm.
+// floats, and a pass looked up BY NAME ("Foam"), slot format
+// R16G16B16A16_SNorm.
 //
 // The Foam pass injects into HDRP's persistent, exponentially attenuated
 // foam buffer: a stamp moved along the hull leaves a fading, world-anchored
 // trail — the boat generates the wake, then the wake lives on the water.
-// The Deformation pass writes an optional soft bump (bow hump), which is not
-// persistent by HDRP design and simply follows its stamp.
 Shader "LOTUSim/WakeFoamStamp"
 {
     Properties
     {
-        [HideInInspector] _AffectDeformation("Affect Deformation", Float) = 1
+        [HideInInspector] _AffectDeformation("Affect Deformation", Float) = 0
         [HideInInspector] _AffectFoam("Affect Foam", Float) = 1
-        _DeformHeight("Deformation height", Range(0, 1)) = 0
     }
 
     HLSLINCLUDE
@@ -28,10 +25,6 @@ Shader "LOTUSim/WakeFoamStamp"
 
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-
-    // Plain globals, not a UnityPerMaterial cbuffer: the compositor issues a
-    // bare DrawProcedural with a MaterialPropertyBlock.
-    float _DeformHeight;
 
     struct Attributes
     {
@@ -74,24 +67,6 @@ Shader "LOTUSim/WakeFoamStamp"
         {
             "RenderPipeline" = "HDRenderPipeline"
             "ShaderGraphTargetId" = "WaterDecalSubTarget"
-        }
-
-        Pass
-        {
-            Name "Deformation"
-
-            Cull Off
-            ZTest Always
-            ZWrite Off
-            // No blend: the compositor never clears the slot, it overwrites it.
-
-            HLSLPROGRAM
-            float4 Frag(Varyings input) : SV_Target
-            {
-                // (height, horizontalX, horizontalZ); zero horizontal push.
-                return float4(_DeformHeight * StampDisk(input.uv), 0.0, 0.0, 0.0);
-            }
-            ENDHLSL
         }
 
         Pass

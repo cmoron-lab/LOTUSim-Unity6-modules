@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Cyril Moron — EPL-2.0
 // Scripted boat motion for the WakeTest scene: no ROS, no physics — a speed
 // ramp, a straight run, then S-turns, so the wake can be judged (and its
-// world-anchoring verified: emitted crests/foam must NOT swing with the hull).
+// world-anchoring verified: emitted foam must NOT swing with the hull).
 using UnityEngine;
 
 public class WakeTestDriver : MonoBehaviour

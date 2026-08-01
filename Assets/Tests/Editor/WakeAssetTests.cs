@@ -9,45 +9,23 @@ public class WakeAssetTests
 {
     const float Eps = 1e-4f;
     const string BoatPrefab = "Assets/models/focus_v2/focus_v2.prefab";
-    const string KelvinShader = "Assets/Shaders/WakeDecal.shader";
-    const string PacketShader = "Assets/Shaders/WakePacket.shader";
+    const string FoamShader = "Assets/Shaders/WakeFoamStamp.shader";
     const string WakeTestScene = "Assets/Scenes/WakeTest.unity";
 
     [Test]
-    public void KelvinShaderAffectsOnlyWaterDeformation()
+    public void FoamShaderCannotDeformWater()
     {
-        Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(KelvinShader);
+        Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(FoamShader);
         Assert.IsNotNull(shader);
-        Assert.AreEqual("LOTUSim/WakeDecal", shader.name);
+        Assert.AreEqual("LOTUSim/WakeFoamStamp", shader.name);
 
         var material = new Material(shader);
         try
         {
-            Assert.AreEqual(1f, material.GetFloat("_AffectDeformation"));
-            Assert.AreEqual(0f, material.GetFloat("_AffectFoam"));
-            Assert.GreaterOrEqual(material.FindPass("Deformation"), 0);
-            Assert.AreEqual(-1, material.FindPass("Foam"));
-        }
-        finally
-        {
-            Object.DestroyImmediate(material);
-        }
-    }
-
-    [Test]
-    public void PacketShaderAffectsOnlyWaterDeformation()
-    {
-        Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(PacketShader);
-        Assert.IsNotNull(shader);
-        Assert.AreEqual("LOTUSim/WakePacket", shader.name);
-
-        var material = new Material(shader);
-        try
-        {
-            Assert.AreEqual(1f, material.GetFloat("_AffectDeformation"));
-            Assert.AreEqual(0f, material.GetFloat("_AffectFoam"));
-            Assert.GreaterOrEqual(material.FindPass("Deformation"), 0);
-            Assert.AreEqual(-1, material.FindPass("Foam"));
+            Assert.AreEqual(0f, material.GetFloat("_AffectDeformation"));
+            Assert.AreEqual(1f, material.GetFloat("_AffectFoam"));
+            Assert.AreEqual(-1, material.FindPass("Deformation"));
+            Assert.GreaterOrEqual(material.FindPass("Foam"), 0);
         }
         finally
         {
@@ -69,81 +47,60 @@ public class WakeAssetTests
     }
 
     [Test]
-    public void FocusV2UsesPhysicalKelvinAndReadableCentralFoam()
+    public void FocusV2UsesLongReadableFoamOnlyWake()
     {
         var serialized = new SerializedObject(ControllerOnFocusV2());
-        SerializedProperty kelvin = serialized.FindProperty("kelvinWakeShader");
 
-        Assert.IsNotNull(kelvin);
-        Assert.IsNotNull(kelvin.objectReferenceValue);
-        Assert.AreEqual(
-            "LOTUSim/WakeDecal",
-            ((Shader)kelvin.objectReferenceValue).name);
-        Assert.AreEqual(0.995f,
-            serialized.FindProperty("hullLength").floatValue, Eps);
-        Assert.AreEqual(2.5f,
-            serialized.FindProperty("waveReadabilityGain").floatValue, Eps);
-        Assert.AreEqual(0.04f,
-            serialized.FindProperty("maxWaveAmplitude").floatValue, Eps);
-        Assert.AreEqual(2f,
-            serialized.FindProperty("wakeExtentInHulls").floatValue, Eps);
+        Assert.IsNull(serialized.FindProperty("kelvinWakeShader"));
+        Assert.IsNull(serialized.FindProperty("wavePacketShader"));
         Assert.AreEqual(new Vector2(0.4f, 0.75f),
             serialized.FindProperty("sternFoamSize").vector2Value);
-        Assert.AreEqual(2f,
+        Assert.AreEqual(3f,
             serialized.FindProperty("sternFoamDimmer").floatValue, Eps);
+        Assert.AreEqual(new Vector2(0.28f, 0.5f),
+            serialized.FindProperty("bowFoamSize").vector2Value);
+        Assert.AreEqual(1.2f,
+            serialized.FindProperty("bowFoamDimmer").floatValue, Eps);
         Assert.AreEqual(14f,
             serialized.FindProperty("foamWindowSize").floatValue, Eps);
-        Assert.AreEqual(0.45f,
+        Assert.AreEqual(0.7f,
             serialized.FindProperty("foamPersistence").floatValue, Eps);
-
-        Assert.IsNull(serialized.FindProperty("crestWaveDepth"));
-        Assert.IsNull(serialized.FindProperty("wakeBrushSize"));
-        Assert.IsNull(serialized.FindProperty("bowWaveDepth"));
+        Assert.AreEqual(2, ControllerConstant("RuntimeWaterDecalCount"));
     }
 
     [Test]
-    public void FocusV2SerializesBoundedConvectedWaveHistory()
+    public void WakeDisablesGlobalFoamScrolling()
     {
-        var serialized = new SerializedObject(ControllerOnFocusV2());
-        SerializedProperty packetShader =
-            serialized.FindProperty("wavePacketShader");
+        var boat = new GameObject("foam-test-boat");
+        var waterObject = new GameObject("foam-test-water");
+        var controller = boat.AddComponent(ControllerType());
+        System.Type waterType = System.Type.GetType(
+            "UnityEngine.Rendering.HighDefinition.WaterSurface, " +
+            "Unity.RenderPipelines.HighDefinition.Runtime");
+        Assert.IsNotNull(waterType);
+        var water = waterObject.AddComponent(waterType);
+        var currentInfluence = waterType.GetField("foamCurrentInfluence");
+        Assert.IsNotNull(currentInfluence);
+        currentInfluence.SetValue(water, 0.6f);
+        SetControllerField(controller, "_boat", boat.transform);
+        SetControllerField(controller, "_water", water);
 
-        Assert.IsNotNull(packetShader);
-        Assert.IsNotNull(packetShader.objectReferenceValue);
-        Assert.AreEqual(
-            "LOTUSim/WakePacket",
-            ((Shader)packetShader.objectReferenceValue).name);
-        Assert.AreEqual(9f,
-            serialized.FindProperty("packetLifetime").floatValue, Eps);
-        Assert.AreEqual(7f,
-            serialized.FindProperty("packetFadeStart").floatValue, Eps);
-        Assert.AreEqual(0.10f,
-            serialized.FindProperty("packetMinSpacing").floatValue, Eps);
-        Assert.AreEqual(0.20f,
-            serialized.FindProperty("packetMaxSpacing").floatValue, Eps);
-        Assert.AreEqual(0.4f,
-            serialized.FindProperty("packetAmplitudeScale").floatValue, Eps);
-        Assert.AreEqual(0.016f,
-            serialized.FindProperty("maxPacketAmplitude").floatValue, Eps);
-        Assert.AreEqual(
-            35, ControllerConstant("RuntimeWaterDecalCount"));
-    }
+        try
+        {
+            ControllerMethod("AnchorDecalWindow").Invoke(controller, null);
 
-    [TestCase("Assets/Settings/HDRP Balanced.asset")]
-    [TestCase("Assets/Settings/HDRP High Fidelity.asset")]
-    [TestCase("Assets/Settings/HDRP Performant.asset")]
-    public void WakeHistoryFitsConfiguredWaterDecalBudget(string path)
-    {
-        Object asset = AssetDatabase.LoadMainAssetAtPath(path);
-        Assert.IsNotNull(asset);
-        SerializedProperty limit = new SerializedObject(asset)
-            .FindProperty(
-                "m_RenderPipelineSettings.maximumWaterDecalCount");
-        Assert.IsNotNull(limit, path);
-        Assert.GreaterOrEqual(
-            limit.intValue,
-            ControllerConstant("RuntimeWaterDecalCount"),
-            path);
+            Assert.AreEqual(
+                0f, (float)currentInfluence.GetValue(water), Eps);
+        }
+        finally
+        {
+            var anchor = (GameObject)ControllerField("_regionAnchorObject")
+                .GetValue(controller);
+            if (anchor != null) Object.DestroyImmediate(anchor);
+            SetControllerField(controller, "_regionAnchorObject", null);
+            Object.DestroyImmediate(boat);
+            Object.DestroyImmediate(waterObject);
+        }
     }
 
     [Test]
@@ -213,15 +170,45 @@ public class WakeAssetTests
 
     static int ControllerConstant(string name)
     {
-        System.Type controller =
-            System.Type.GetType(
-                "NativeFoamWakeController, Assembly-CSharp");
-        Assert.IsNotNull(controller);
-        var field = controller.GetField(
+        var field = ControllerType().GetField(
             name,
             System.Reflection.BindingFlags.NonPublic |
             System.Reflection.BindingFlags.Static);
         Assert.IsNotNull(field);
         return (int)field.GetRawConstantValue();
+    }
+
+    static System.Reflection.FieldInfo ControllerField(string name)
+    {
+        var field = ControllerType().GetField(
+            name,
+            System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance);
+        Assert.IsNotNull(field, name);
+        return field;
+    }
+
+    static System.Reflection.MethodInfo ControllerMethod(string name)
+    {
+        var method = ControllerType().GetMethod(
+            name,
+            System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance);
+        Assert.IsNotNull(method, name);
+        return method;
+    }
+
+    static void SetControllerField(
+        Component controller, string name, object value)
+    {
+        ControllerField(name).SetValue(controller, value);
+    }
+
+    static System.Type ControllerType()
+    {
+        System.Type controller = System.Type.GetType(
+            "NativeFoamWakeController, Assembly-CSharp");
+        Assert.IsNotNull(controller);
+        return controller;
     }
 }

@@ -48,16 +48,26 @@ l'upstream et les autres utilisateurs restent cassés. ⚠️ mesure d'I/O pièg
 `/proc/pid/io` ne compte PAS le trafic DDS Cyclone (rchar/wchar figés même quand
 ça reçoit) — vérifier le flux côté client (nettop) ou avec une sonde rclpy.
 
-## 3. Sillage : vrai bug n°2, corrigé
+## 3. Sillage : RÉÉCRIT (ancré monde, persistant) — 2026-08-01 matin
 
-Le motif de Kelvin est figé dans le repère coque : en virage il peignait
-instantanément des **arcs concentriques géants** (validé visuellement live :
-peigne d'arcs ~90° hors de la poupe aux bouées) et le sillage « sautait » de
-90° à chaque arrondi. Fix (`NativeFoamWakeController.cs`, commit `587fd49` +
-seuils) : fondu du sillage avec la courbure coque (`trailLength × yawRate /
-speed`, invariant au `Time.timeScale`) — plein en ligne droite, fondu au-delà
-de ~57° tournés sur une longueur de sillage. Vérifié : banc (ligne droite V
-intact, S-turns atténués) et live (V correct à ~1 m/s, pivot atténué).
+Le decal analytique (motif figé repère coque) est **remplacé** : stamps
+WaterDecal + shader `LOTUSim/WakeFoamStamp` qui injectent dans le buffer de
+mousse persistant de la WaterSurface (atténuation exponentielle) → la
+traînée reste dans l'eau, courbe en virage, suit la trajectoire en crabe.
+Chorégraphie des bras portée du contrôleur 2023.1 validé en prod.
+⚠️ Les `WaterFoamGenerator`/`WaterDeformer` d'HDRP 17 sont des shims
+dépréciés dont le matériau de migration ne rend rien dans ce projet — ne
+pas les utiliser. Le shader analytique `WakeDecal.shader` reste sur disque,
+inutilisé (référence pour un éventuel volet « vagues »).
+Calibration au goût : `maxDimmer` / `sternFoamDimmer` / `bowFoamDimmer` sur
+le contrôleur (valeurs actuelles vérifiées banc + live).
+Le banc WakeTest exclut désormais « World Script » (le connecteur renommé
+contaminait le banc quand la stack tournait).
+
+## 3bis. Gel intermittent de la boucle de jeu en éditeur — NON RÉSOLU
+
+La boucle Play se fige ~3-4 s après le démarrage pendant des minutes, puis
+repart (warmup ?). Vu avec et sans stack. À investiguer (profiler).
 
 ## 4. État des lieux vérifié cette nuit
 

@@ -141,8 +141,9 @@ public class NativeFoamWakeController : MonoBehaviour
         // hull frame, so it is only meaningful on a straight run. In a turn it
         // would otherwise paint the full circle of transverse arcs instantly
         // (the "giant arcs" seen at mark roundings). Fade it with curvature —
-        // the angle turned over one trail length. Both rates derive from
-        // scaled dt, so the ratio is the true sim curvature at any timeScale.
+        // the angle turned over one trail length: dim from ~14 deg, gone past
+        // ~57 deg. Both rates derive from scaled dt, so the ratio is the true
+        // sim curvature at any timeScale.
         float yawNow = Mathf.Atan2(_forward.x, _forward.z) * Mathf.Rad2Deg;
         float instantYawRate = Time.deltaTime > 0f
             ? Mathf.Abs(Mathf.DeltaAngle(_lastYaw, yawNow)) / Time.deltaTime
@@ -157,7 +158,7 @@ public class NativeFoamWakeController : MonoBehaviour
         if (strength > 0f && _speed > minSpeed)
         {
             float curvature = _trailLength * _yawRate * Mathf.Deg2Rad / _speed;
-            strength *= 1f - Mathf.Clamp01(curvature - 0.5f);
+            strength *= 1f - Mathf.Clamp01((curvature - 0.25f) / 0.75f);
         }
 
         SmoothPose();

@@ -26,16 +26,18 @@ public class NativeFoamWakeController : MonoBehaviour
     public float maxWakeLength = 1.3f;
     public float wakeAngle = 19.5f;
     public Vector2 wakeBrushSize = new Vector2(0.22f, 0.34f);
-    public float maxDimmer = 8f;
+    public float maxDimmer = 16f;
     public float smoothing = 0.15f;
     public Vector2 sternFoamSize = new Vector2(0.30f, 0.60f);
-    public float sternFoamDimmer = 3f;
+    public float sternFoamDimmer = 8f;
     public Vector2 bowFoamSize = new Vector2(0.28f, 0.5f);
-    public float bowFoamDimmer = 2.5f;
+    public float bowFoamDimmer = 6f;
     public Vector2 bowWaveSize = new Vector2(1f, 2f);
     public float bowWaveDepth = 0.12f;
     public float foamWindowSize = 30f;      // m, boat-anchored foam/decal region
     public float anchorSmoothing = 0.25f;   // s, foam window follow lag
+    [Range(0.05f, 1f)]
+    public float foamPersistence = 0.22f;   // WaterSurface foam fade rate (lower = longer trail)
 
     static readonly Vector2Int StampResolution = new Vector2Int(64, 64);
 
@@ -153,8 +155,11 @@ public class NativeFoamWakeController : MonoBehaviour
         _forward = CurrentForward(
             distance > 0f ? delta / distance : _forward);
         FollowBoat();
+        // Sqrt softens WakeMath's quadratic strength: foam injection per metre
+        // already grows at low speed (dt-scaled), and a boat making 0.3 m/s
+        // still leaves a clearly visible trail on the water.
         float strength = _speed >= minSpeed
-            ? WakeMath.WakeStrength(_speed, refSpeed)
+            ? Mathf.Sqrt(WakeMath.WakeStrength(_speed, refSpeed))
             : 0f;
 
         if (strength > 0f)
@@ -202,6 +207,9 @@ public class NativeFoamWakeController : MonoBehaviour
         _water.decalRegionAnchor = _anchorObject.transform;
         _water.decalRegionSize =
             new Vector2(foamWindowSize, foamWindowSize);
+        // Owned here rather than in the scene: the trail length is part of
+        // the wake behaviour, not of the ocean setup.
+        _water.foamPersistenceMultiplier = foamPersistence;
         if (_water.foamResolution < WaterSurface.WaterDecalRegionResolution.Resolution1024)
             _water.foamResolution = WaterSurface.WaterDecalRegionResolution.Resolution1024;
         if (_water.deformationRes < WaterSurface.WaterDecalRegionResolution.Resolution1024)

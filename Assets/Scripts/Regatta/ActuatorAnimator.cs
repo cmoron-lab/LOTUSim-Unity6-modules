@@ -30,6 +30,7 @@ public class ActuatorAnimator : MonoBehaviour
     public float velocitySmoothing = 0.15f;
     public float tackLuffTime = 0.65f;
     public float flutterHz = 4f;
+    public float sailFillGain = 1.3f;
 
     static readonly Regex SheetRe = new Regex(@"""mainsail\(sheet\)""\s*:\s*(-?[\d.eE+-]+)");
     static readonly Regex HelmRe = new Regex(@"""rudder\(helm\)""\s*:\s*(-?[\d.eE+-]+)");
@@ -231,12 +232,13 @@ public class ActuatorAnimator : MonoBehaviour
         }
     }
 
-    static void ApplySailShapes(SkinnedMeshRenderer renderer, int[] shapes,
+    void ApplySailShapes(SkinnedMeshRenderer renderer, int[] shapes,
         float fill, Vector2 ripple, float side)
     {
         if (renderer == null || shapes == null) return;
-        renderer.SetBlendShapeWeight(shapes[0], side < 0f ? fill * 100f : 0f);
-        renderer.SetBlendShapeWeight(shapes[1], side > 0f ? fill * 100f : 0f);
+        float filledWeight = fill * sailFillGain * 100f;
+        renderer.SetBlendShapeWeight(shapes[0], side < 0f ? filledWeight : 0f);
+        renderer.SetBlendShapeWeight(shapes[1], side > 0f ? filledWeight : 0f);
         renderer.SetBlendShapeWeight(shapes[2], ripple.x * 100f);
         renderer.SetBlendShapeWeight(shapes[3], ripple.y * 100f);
     }

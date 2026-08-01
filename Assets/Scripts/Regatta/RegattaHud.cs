@@ -82,7 +82,7 @@ public class RegattaHud : MonoBehaviour
             $"{_speed:0.00}", "m/s", cyan);
         Cell(new Rect(panel.x + 2 * cw, panel.y, cw, H), "TWA",
             $"{twa:0}°",
-            noGo ? "NO-GO ZONE" : (_twaSigned < 0f ? "wind over PORT" : "wind over STBD"),
+            noGo ? "NO-GO ZONE" : (_twaSigned < 0f ? "wind over STBD" : "wind over PORT"),
             noGo ? red : cyan);
     }
 

@@ -46,6 +46,92 @@ public class WakeMathTests
             expected, WakeMath.WaveAmplitude(speed, 1.25f, 0.04f), Eps);
     }
 
+    [TestCase(0.35f, 0.10f)]
+    [TestCase(0.52f, 0.12989093f)]
+    [TestCase(0.76f, 0.20f)]
+    public void PacketSpacingTracksWavelengthWithinVisualBounds(
+        float speed, float expected)
+    {
+        Assert.AreEqual(
+            expected, WakeMath.WakePacketSpacing(speed, 0.10f, 0.20f), Eps);
+    }
+
+    [TestCase(0f, 0.09f, 0, 0.09f)]
+    [TestCase(0.09f, 0.03f, 1, 0.02f)]
+    [TestCase(0.02f, 0.31f, 3, 0.03f)]
+    [TestCase(0.18f, 0.03f, 1, 0.01f)]
+    public void PacketEmissionCarriesDistanceAcrossFrames(
+        float carried, float distance, int expectedCount,
+        float expectedRemainder)
+    {
+        int count = WakeMath.WakePacketEmissionCount(
+            carried, distance, 0.10f, out float remainder);
+
+        Assert.AreEqual(expectedCount, count);
+        Assert.AreEqual(expectedRemainder, remainder, Eps);
+    }
+
+    [TestCase(false, 0.35f, 0.01f, true)]
+    [TestCase(true, 0.35f, 0.01f, false)]
+    [TestCase(false, 0.03f, 0.01f, false)]
+    [TestCase(false, 0.35f, 0f, false)]
+    public void PacketEmissionRejectsStopsTeleportsAndEmptyMotion(
+        bool teleported, float speed, float distance, bool expected)
+    {
+        Assert.AreEqual(
+            expected,
+            WakeMath.ShouldEmitWakePacket(
+                teleported, speed, 0.04f, distance));
+    }
+
+    [Test]
+    public void CuspPacketsUseDeepWaterGroupVelocity()
+    {
+        Vector2 displacement = WakeMath.CuspGroupDisplacement(0.35f, 9f);
+
+        Assert.AreEqual(0.74246212f, displacement.x, Eps);
+        Assert.AreEqual(1.05f, displacement.y, Eps);
+    }
+
+    [TestCase(0.35f, 1.98242424f, 0.4975f)]
+    [TestCase(0.76f, 3.96429843f, 0.73989151f)]
+    public void PacketFootprintContainsBothNineSecondCuspArms(
+        float speed, float expectedWidth, float expectedLength)
+    {
+        float wavelength = WakeMath.TransverseWavelength(speed);
+        Vector2 footprint = WakeMath.WakePacketFootprint(
+            speed, 9f, wavelength, 0.995f);
+
+        Assert.AreEqual(expectedWidth, footprint.x, Eps);
+        Assert.AreEqual(expectedLength, footprint.y, Eps);
+    }
+
+    [TestCase(0.35f, 0.01248726f)]
+    [TestCase(0.52f, 0.016f)]
+    public void PacketAmplitudeIsScaledAndCapped(
+        float speed, float expected)
+    {
+        float waveAmplitude = WakeMath.WaveAmplitude(speed, 2.5f, 0.04f);
+        Assert.AreEqual(
+            expected,
+            WakeMath.WakePacketAmplitude(waveAmplitude, 0.4f, 0.016f),
+            Eps);
+    }
+
+    [TestCase(0f, 0f, 1f)]
+    [TestCase(1.28598212f, 7f, 0.66046621f)]
+    [TestCase(1.28598212f, 8f, 0.33023310f)]
+    [TestCase(1.28598212f, 9f, 0f)]
+    public void PacketFadeCombinesSpatialDecayAndTerminalRelease(
+        float groupDistance, float age, float expected)
+    {
+        Assert.AreEqual(
+            expected,
+            WakeMath.WakePacketFade(
+                groupDistance, 0.995f, age, 7f, 9f),
+            Eps);
+    }
+
     [Test]
     public void KelvinFootprintContainsSixHullLengthsAndOuterArms()
     {

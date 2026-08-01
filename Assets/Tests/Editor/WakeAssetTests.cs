@@ -7,6 +7,7 @@ using NUnit.Framework;
 
 public class WakeAssetTests
 {
+    const float Eps = 1e-4f;
     const string BoatPrefab = "Assets/models/focus_v2/focus_v2.prefab";
     const string KelvinShader = "Assets/Shaders/WakeDecal.shader";
     const string WakeTestScene = "Assets/Scenes/WakeTest.unity";
@@ -46,24 +47,36 @@ public class WakeAssetTests
     }
 
     [Test]
-    public void FocusV2UsesReadableSailboatWakeCalibration()
+    public void FocusV2UsesPhysicalKelvinAndReadableCentralFoam()
     {
         var serialized = new SerializedObject(ControllerOnFocusV2());
-        SerializedProperty crestWaveDepth =
-            serialized.FindProperty("crestWaveDepth");
+        SerializedProperty kelvin = serialized.FindProperty("kelvinWakeShader");
 
-        Assert.IsNotNull(crestWaveDepth);
-        Assert.AreEqual(new Vector2(0.45f, 1f),
-            serialized.FindProperty("wakeBrushSize").vector2Value);
-        Assert.AreEqual(0.25f, crestWaveDepth.floatValue, 1e-4f);
-        Assert.AreEqual(2.5f,
-            serialized.FindProperty("maxDimmer").floatValue, 1e-4f);
-        Assert.AreEqual(1.5f,
-            serialized.FindProperty("sternFoamDimmer").floatValue, 1e-4f);
-        Assert.AreEqual(1.2f,
-            serialized.FindProperty("bowFoamDimmer").floatValue, 1e-4f);
-        Assert.AreEqual(0.15f,
-            serialized.FindProperty("foamPersistence").floatValue, 1e-4f);
+        Assert.IsNotNull(kelvin);
+        Assert.IsNotNull(kelvin.objectReferenceValue);
+        Assert.AreEqual(
+            "LOTUSim/WakeDecal",
+            ((Shader)kelvin.objectReferenceValue).name);
+        Assert.AreEqual(0.995f,
+            serialized.FindProperty("hullLength").floatValue, Eps);
+        Assert.AreEqual(1.25f,
+            serialized.FindProperty("waveReadabilityGain").floatValue, Eps);
+        Assert.AreEqual(0.04f,
+            serialized.FindProperty("maxWaveAmplitude").floatValue, Eps);
+        Assert.AreEqual(6f,
+            serialized.FindProperty("wakeExtentInHulls").floatValue, Eps);
+        Assert.AreEqual(new Vector2(0.4f, 0.75f),
+            serialized.FindProperty("sternFoamSize").vector2Value);
+        Assert.AreEqual(2f,
+            serialized.FindProperty("sternFoamDimmer").floatValue, Eps);
+        Assert.AreEqual(14f,
+            serialized.FindProperty("foamWindowSize").floatValue, Eps);
+        Assert.AreEqual(0.22f,
+            serialized.FindProperty("foamPersistence").floatValue, Eps);
+
+        Assert.IsNull(serialized.FindProperty("crestWaveDepth"));
+        Assert.IsNull(serialized.FindProperty("wakeBrushSize"));
+        Assert.IsNull(serialized.FindProperty("bowWaveDepth"));
     }
 
     [Test]

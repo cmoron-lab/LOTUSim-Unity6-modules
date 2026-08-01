@@ -152,11 +152,13 @@ pulled in automatically. Add anything back if the Unity 6 import complains.
 
 ## Wake development and verification
 
-`NativeFoamWakeController` is the only wake implementation. It stamps foam plus
-bow and wake-crest deformation into HDRP's `WaterSurface` buffers; the prefab
-serializes the shader explicitly so player builds cannot strip it. The controller
-also owns the 30 m foam region anchor. This is intentionally calibrated for the
-current one-boat scenario; multiple boats would need an explicit shared-region
+`NativeFoamWakeController` is the only wake implementation. It separates a
+continuous, deformation-only Kelvin field from HDRP's persistent local foam:
+the one-metre hull and measured speed determine Froude number, wavelength, and
+a hard-capped centimetre-scale amplitude, while stern and bow stamps leave a
+readable world-anchored central trail. Both shaders are serialized on the
+prefab so player builds cannot strip them. The controller owns the 14 m decal
+region anchor; multiple boats would still need an explicit shared-region
 design.
 
 Use `LOTUSim/Build Wake Test Scene` to regenerate `Assets/Scenes/WakeTest.unity`.

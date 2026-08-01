@@ -26,7 +26,7 @@ public class RenderBudget : MonoBehaviour
     const string PrefFx = "regatta.renderBudget.fxEnabled";
 
     // Consulted every frame by ActuatorAnimator (sail blend shapes) and once
-    // at spawn by NativeFoamWakeController (wake/foam/bow-wave). Defaults
+    // at spawn by NativeFoamWakeController (Kelvin waves and foam). Defaults
     // open: a boat spawning before this component's Start has run would see
     // effects on regardless of the saved pref -- in practice it never does,
     // Addressables instantiation is async and lands well after scene Start.

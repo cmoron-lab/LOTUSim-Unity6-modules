@@ -97,27 +97,25 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   foamStampShader: {fileID: 4800000, guid: 4cdb42132e30340209948f89a6ea0efc, type: 3}
+  kelvinWakeShader: {fileID: 4800000, guid: 032020f012de4cbdaf9498710f84d321, type: 3}
+  hullLength: 0.995
   refSpeed: 0.8
   minSpeed: 0.04
   maxSpeed: 12.5
-  minWakePeriod: 0.35
-  maxWakePeriod: 0.8
-  minWakeLength: 0.25
-  maxWakeLength: 1.3
-  wakeAngle: 19.5
-  wakeBrushSize: {x: 0.45, y: 1}
-  crestWaveDepth: 0.25
-  maxDimmer: 2.5
-  smoothing: 0.15
-  sternFoamSize: {x: 0.3, y: 0.6}
-  sternFoamDimmer: 1.5
+  speedSmoothing: 0.15
+  poseSmoothing: 0.25
+  waveRelease: 2
+  waveReadabilityGain: 1.25
+  maxWaveAmplitude: 0.04
+  wakeExtentInHulls: 6
+  bowMarginInHulls: 0.25
+  sternFoamSize: {x: 0.4, y: 0.75}
+  sternFoamDimmer: 2
   bowFoamSize: {x: 0.28, y: 0.5}
   bowFoamDimmer: 1.2
-  bowWaveSize: {x: 1, y: 2}
-  bowWaveDepth: 0.12
-  foamWindowSize: 30
+  foamWindowSize: 14
   anchorSmoothing: 0.25
-  foamPersistence: 0.15
+  foamPersistence: 0.22
 --- !u!1001 &397388324452538974
 PrefabInstance:
   m_ObjectHideFlags: 0

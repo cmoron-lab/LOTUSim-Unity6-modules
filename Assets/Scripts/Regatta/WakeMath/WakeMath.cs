@@ -75,29 +75,6 @@ public static class WakeMath
         return 1f - Mathf.Exp(-deltaTime / timeConstant);
     }
 
-    public static float WakeStrength(float speed, float refSpeed)
-    {
-        float factor = SpeedFactor(speed, refSpeed);
-        return factor * factor;
-    }
-
-    public static float WakeLength(
-        float speed, float refSpeed, float minLength, float maxLength)
-    {
-        if (minLength < 0f || maxLength < minLength) return 0f;
-        return Mathf.Lerp(
-            minLength, maxLength, SpeedFactor(speed, refSpeed));
-    }
-
-    public static float WakePeriod(
-        float speed, float minPeriod, float maxPeriod)
-    {
-        if (speed <= 0f || minPeriod <= 0f || maxPeriod < minPeriod)
-            return 0f;
-        return Mathf.Clamp(
-            2f * Mathf.PI * speed / Gravity, minPeriod, maxPeriod);
-    }
-
     // Rejects a teleport, and returns 0 to say "no usable measurement".
     // The threshold is a SPEED on purpose. It used to be a distance per frame,
     // which is the same test only while the frame time is what it was calibrated
@@ -111,12 +88,6 @@ public static class WakeMath
             return 0f;
         float speed = distance / deltaTime;
         return speed > maxSpeed ? 0f : speed;
-    }
-
-    public static float Fade(float age, float lifetime)
-    {
-        if (lifetime <= 0f) return 0f;
-        return 1f - Mathf.Clamp01(age / lifetime);
     }
 
     public static float FoamDimmer(float calibration, float strength)

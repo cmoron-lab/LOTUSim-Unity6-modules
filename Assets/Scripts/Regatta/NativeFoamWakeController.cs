@@ -59,6 +59,8 @@ public class NativeFoamWakeController : MonoBehaviour
     float _smoothYaw;
     float _speed;
     float _trailLength;
+    float _lastYaw;
+    float _yawRate;       // deg/s, smoothed — true sim rate (timeScale-invariant)
 
     void Start()
     {
@@ -134,9 +136,29 @@ public class NativeFoamWakeController : MonoBehaviour
 
         _forward = CurrentForward(
             distance > 0f ? delta / distance : _forward);
+
+        // Turn dimming: the analytic Kelvin wake is authored stationary in the
+        // hull frame, so it is only meaningful on a straight run. In a turn it
+        // would otherwise paint the full circle of transverse arcs instantly
+        // (the "giant arcs" seen at mark roundings). Fade it with curvature —
+        // the angle turned over one trail length. Both rates derive from
+        // scaled dt, so the ratio is the true sim curvature at any timeScale.
+        float yawNow = Mathf.Atan2(_forward.x, _forward.z) * Mathf.Rad2Deg;
+        float instantYawRate = Time.deltaTime > 0f
+            ? Mathf.Abs(Mathf.DeltaAngle(_lastYaw, yawNow)) / Time.deltaTime
+            : 0f;
+        _lastYaw = yawNow;
+        _yawRate = Mathf.Lerp(_yawRate, instantYawRate,
+            WakeMath.SmoothingBlend(Time.deltaTime, poseSmoothing));
+
         float strength = _speed >= minSpeed
             ? WakeMath.WakeStrength(_speed, refSpeed)
             : 0f;
+        if (strength > 0f && _speed > minSpeed)
+        {
+            float curvature = _trailLength * _yawRate * Mathf.Deg2Rad / _speed;
+            strength *= 1f - Mathf.Clamp01(curvature - 0.5f);
+        }
 
         SmoothPose();
         ResizeFootprint();

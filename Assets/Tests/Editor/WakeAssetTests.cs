@@ -8,7 +8,29 @@ using NUnit.Framework;
 public class WakeAssetTests
 {
     const string BoatPrefab = "Assets/models/focus_v2/focus_v2.prefab";
+    const string KelvinShader = "Assets/Shaders/WakeDecal.shader";
     const string WakeTestScene = "Assets/Scenes/WakeTest.unity";
+
+    [Test]
+    public void KelvinShaderAffectsOnlyWaterDeformation()
+    {
+        Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(KelvinShader);
+        Assert.IsNotNull(shader);
+        Assert.AreEqual("LOTUSim/WakeDecal", shader.name);
+
+        var material = new Material(shader);
+        try
+        {
+            Assert.AreEqual(1f, material.GetFloat("_AffectDeformation"));
+            Assert.AreEqual(0f, material.GetFloat("_AffectFoam"));
+            Assert.GreaterOrEqual(material.FindPass("Deformation"), 0);
+            Assert.AreEqual(-1, material.FindPass("Foam"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(material);
+        }
+    }
 
     [Test]
     public void FocusV2SerializesThePlayerWakeShader()

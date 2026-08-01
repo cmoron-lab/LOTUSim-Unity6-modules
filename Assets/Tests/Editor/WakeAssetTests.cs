@@ -10,6 +10,7 @@ public class WakeAssetTests
     const float Eps = 1e-4f;
     const string BoatPrefab = "Assets/models/focus_v2/focus_v2.prefab";
     const string KelvinShader = "Assets/Shaders/WakeDecal.shader";
+    const string PacketShader = "Assets/Shaders/WakePacket.shader";
     const string WakeTestScene = "Assets/Scenes/WakeTest.unity";
 
     [Test]
@@ -18,6 +19,27 @@ public class WakeAssetTests
         Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(KelvinShader);
         Assert.IsNotNull(shader);
         Assert.AreEqual("LOTUSim/WakeDecal", shader.name);
+
+        var material = new Material(shader);
+        try
+        {
+            Assert.AreEqual(1f, material.GetFloat("_AffectDeformation"));
+            Assert.AreEqual(0f, material.GetFloat("_AffectFoam"));
+            Assert.GreaterOrEqual(material.FindPass("Deformation"), 0);
+            Assert.AreEqual(-1, material.FindPass("Foam"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(material);
+        }
+    }
+
+    [Test]
+    public void PacketShaderAffectsOnlyWaterDeformation()
+    {
+        Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(PacketShader);
+        Assert.IsNotNull(shader);
+        Assert.AreEqual("LOTUSim/WakePacket", shader.name);
 
         var material = new Material(shader);
         try

@@ -141,7 +141,8 @@ Shader "LOTUSim/WakeDecal"
             float4 Frag(Varyings input) : SV_Target
             {
                 WakeSample w = SampleWake(input.uv);
-                float divergentGain = smoothstep(0.10, 0.30, _WakeFroude);
+                float froudeGain = smoothstep(0.10, 0.30, _WakeFroude);
+                float divergentGain = lerp(0.35, 1.0, froudeGain);
                 float waves = TRANSVERSE_WEIGHT * w.transverse +
                     DIVERGENT_WEIGHT * divergentGain * w.divergent;
                 float elevation = w.edge *

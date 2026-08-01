@@ -6179,7 +6179,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1522161333
+--- !u!1001 &1815382214
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -6249,85 +6249,26 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1556450931131639875, guid: 6fb7c7eb2a4b24aeabfb5daa8c074147,
         type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1522161335}
+      addedObject: {fileID: 1815382216}
   m_SourcePrefab: {fileID: 100100000, guid: 6fb7c7eb2a4b24aeabfb5daa8c074147, type: 3}
---- !u!1 &1522161334 stripped
+--- !u!1 &1815382215 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1556450931131639875, guid: 6fb7c7eb2a4b24aeabfb5daa8c074147,
     type: 3}
-  m_PrefabInstance: {fileID: 1522161333}
+  m_PrefabInstance: {fileID: 1815382214}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1522161335
+--- !u!114 &1815382216
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1522161334}
+  m_GameObject: {fileID: 1815382215}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e50355617b87d4367b8a081a0ef3c13f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WakeTestDriver
---- !u!1 &1729757553
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1729757555}
-  - component: {fileID: 1729757556}
-  - component: {fileID: 1729757557}
-  m_Layer: 0
-  m_Name: World Script
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1729757555
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1729757553}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1729757556
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1729757553}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa3820b9bc7311b1dbd7253562a4d289, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_namespace: lotusim
-  selectedInterfaceType: ROS2
---- !u!114 &1729757557
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1729757553}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 17196f8f299d66f468fe11246f2d5dbf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1 &1984709539
 GameObject:
   m_ObjectHideFlags: 0
@@ -6776,11 +6717,10 @@ SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 2055873356}
-  - {fileID: 1729757555}
   - {fileID: 1407153540}
   - {fileID: 1994749398}
   - {fileID: 409309092}
   - {fileID: 531318859}
   - {fileID: 1256369759}
   - {fileID: 740748412}
-  - {fileID: 1522161333}
+  - {fileID: 1815382214}

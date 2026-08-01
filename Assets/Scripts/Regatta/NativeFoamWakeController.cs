@@ -1,76 +1,83 @@
 // Copyright (c) 2026 Cyril Moron — EPL-2.0
-// Drives one HDRP water decal per boat, carrying the analytic Kelvin wake of
-// Assets/Shaders/WakeDecal.shader: V-arms, transverse train, bow hump and foam
-// all come out of that single decal, so there is exactly one decal object per
-// hull and nothing here has to choreograph individual crests.
+// World-anchored wake: small foam stamps (WaterDecal + LOTUSim/WakeFoamStamp)
+// inject into the WaterSurface's persistent, exponentially attenuated foam
+// buffer, so the trail stays in the water behind the boat and fades there —
+// the boat generates the wake, then the wake lives on its own.
+// Crest arms and brush choreography ported from the production-validated
+// 2023.1 controller; stamps are plain HDRP 17 WaterDecals (the legacy
+// WaterFoamGenerator/WaterDeformer wrappers are deprecated shims whose
+// migration material does not render in this project).
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 public class NativeFoamWakeController : MonoBehaviour
 {
-    // ponytail: a single shared decal window per boat fits the current
-    // single-boat scenario; a fleet needs one shared anchor (fleet centroid),
-    // not one per boat -- WaterSurface only has one decalRegionAnchor.
+    // ponytail: four foam stamps per boat fit the current single-boat
+    // scenario; revisit before exceeding HDRP's global water decal budget.
+    public Shader foamStampShader;   // LOTUSim/WakeFoamStamp; serialized so it lands in player builds
 
-    // Serialized rather than Shader.Find: the reference is what pulls the
-    // shader into a player build, and "LOTUSim/WakeDecal" only exists in this
-    // project so there is nothing to resolve at runtime anyway.
-    public Shader wakeShader;
+    public float refSpeed = 0.8f;
+    public float minSpeed = 0.04f;
+    public float maxSpeed = 12.5f;   // teleport cutoff: 0.25 m per 20 ms frame
+    public float minWakePeriod = 0.35f;
+    public float maxWakePeriod = 0.8f;
+    public float minWakeLength = 0.25f;
+    public float maxWakeLength = 1.3f;
+    public float wakeAngle = 19.5f;
+    public Vector2 wakeBrushSize = new Vector2(0.22f, 0.34f);
+    public float maxDimmer = 8f;
+    public float smoothing = 0.15f;
+    public Vector2 sternFoamSize = new Vector2(0.30f, 0.60f);
+    public float sternFoamDimmer = 3f;
+    public Vector2 bowFoamSize = new Vector2(0.28f, 0.5f);
+    public float bowFoamDimmer = 2.5f;
+    public Vector2 bowWaveSize = new Vector2(1f, 2f);
+    public float bowWaveDepth = 0.12f;
+    public float foamWindowSize = 30f;      // m, boat-anchored foam/decal region
+    public float anchorSmoothing = 0.25f;   // s, foam window follow lag
 
-    public float refSpeed = 0.8f;      // m/s at which the wake is fully developed
-    public float minSpeed = 0.04f;     // m/s below which nothing is drawn
-    public float maxSpeed = 12.5f;     // m/s teleport cutoff (0.25 m per 20 ms frame)
-    public float hullLength = 1.8f;    // m, waterline length; scales every hull feature
-
-    public float speedSmoothing = 0.15f;  // s, time constant of the speed estimate
-    public float poseSmoothing = 0.25f;   // s, time constant of the decal pose
-
-    public float minTrailLength = 2f;  // m of wake astern at minSpeed
-    public float maxTrailLength = 8f;  // m of wake astern at refSpeed
-
-    public float maxDeformation = 0.06f;  // m of crest height at refSpeed
-    public float maxSurfaceFoam = 0.75f;  // WaterDecal.surfaceFoamDimmer at refSpeed
-    public float maxDeepFoam = 0.5f;      // WaterDecal.deepFoamDimmer at refSpeed
-
-    const float BowMargin = 0.8f;          // m of footprint ahead of the stem
-    const float TrailLengthStep = 0.5f;    // m, footprint quantum (see WakeMath.Quantize)
-    const float WaterDecalWindowSize = 30f;  // m, the boat-anchored decal region
-    const float PoseSnapDistance = 5f;     // m past which smoothing is abandoned
-    static readonly Vector2Int DecalResolution = new Vector2Int(256, 512);
-
-    // Shader property ids, matching Assets/Shaders/WakeDecal.shader.
-    static readonly int RegionSizeId = Shader.PropertyToID("_WakeRegionSize");
-    static readonly int HullAxisId = Shader.PropertyToID("_WakeHullAxis");
-    static readonly int BowMarginId = Shader.PropertyToID("_WakeBowMargin");
-    static readonly int HullLengthId = Shader.PropertyToID("_WakeHullLength");
-    static readonly int WavelengthId = Shader.PropertyToID("_WakeWavelength");
+    static readonly Vector2Int StampResolution = new Vector2Int(64, 64);
 
     Transform _boat;
     Transform _bow;
     ActuatorAnimator _animator;
     WaterSurface _water;
-    GameObject _decalObject;
-    WaterDecal _decal;
-    MaterialPropertyBlock _properties;
+    Material _foamMaterial;    // _AffectDeformation = 0
+    Material _deformMaterial;  // both affects, _DeformHeight = 1
+    WaterDecal _portFoam;
+    WaterDecal _starboardFoam;
+    WaterDecal _sternFoam;
+    WaterDecal _bowFoam;
+    WaterDecal _bowWave;
+    GameObject _anchorObject;
     Vector3 _lastPosition;
-    Vector3 _smoothPosition;
     Vector3 _forward;
-    float _smoothYaw;
+    Vector3 _crestOrigin;
+    Vector3 _crestForward;
+    Vector3 _crestRight;
     float _speed;
-    float _trailLength;
-    float _lastYaw;
-    float _yawRate;       // deg/s, smoothed — true sim rate (timeScale-invariant)
+    float _crestAge;
+    float _crestPeriod;
+    float _crestLength;
+    float _crestStrength;
+    bool _crestActive;
 
     void Start()
     {
-        if (wakeShader == null || refSpeed <= 0f || minSpeed < 0f ||
-            maxSpeed <= 0f || hullLength <= 0f ||
-            speedSmoothing < 0f || poseSmoothing < 0f ||
-            minTrailLength <= 0f || maxTrailLength < minTrailLength ||
-            maxDeformation < 0f ||
-            maxSurfaceFoam < 0f || maxSurfaceFoam > 1f ||
-            maxDeepFoam < 0f || maxDeepFoam > 1f)
+        if (refSpeed <= 0f || minSpeed < 0f || maxSpeed <= 0f ||
+            minWakePeriod <= 0f || maxWakePeriod < minWakePeriod ||
+            minWakeLength < 0f || maxWakeLength < minWakeLength ||
+            wakeAngle < 0f || wakeAngle >= 90f ||
+            wakeBrushSize.x <= 0f || wakeBrushSize.y <= 0f ||
+            maxDimmer < 0f || smoothing < 0f ||
+            sternFoamSize.x <= 0f || sternFoamSize.y <= 0f ||
+            sternFoamDimmer < 0f ||
+            bowFoamSize.x <= 0f || bowFoamSize.y <= 0f ||
+            bowFoamDimmer < 0f ||
+            bowWaveSize.x <= 0f || bowWaveSize.y <= 0f ||
+            bowWaveDepth < 0f ||
+            foamWindowSize <= 0f || anchorSmoothing < 0f)
         {
             Debug.LogError(
                 "NativeFoamWakeController: invalid calibration — disabling.");
@@ -78,36 +85,42 @@ public class NativeFoamWakeController : MonoBehaviour
             return;
         }
 
+        if (foamStampShader == null)
+            foamStampShader = Shader.Find("LOTUSim/WakeFoamStamp");
+
         _boat = transform.parent ? transform.parent : transform;
         _bow = FindPart(_boat, "BowNose");
         _animator = _boat.GetComponent<ActuatorAnimator>();
         _water = FindFirstObjectByType<WaterSurface>();
-        if (_bow == null || _water == null)
+        if (_bow == null || _water == null || foamStampShader == null)
         {
             Debug.LogError(
-                "NativeFoamWakeController: BowNose or WaterSurface " +
-                "missing — disabling.");
+                "NativeFoamWakeController: BowNose, WaterSurface or stamp " +
+                "shader missing — disabling.");
             enabled = false;
             return;
         }
 
+        _foamMaterial = new Material(foamStampShader) { name = "WakeFoamStamp" };
+        _foamMaterial.SetFloat("_AffectDeformation", 0f);
+        _deformMaterial = new Material(foamStampShader) { name = "WakeDeformStamp" };
+        _deformMaterial.SetFloat("_DeformHeight", 1f);
+
+        _portFoam = MakeStamp("FoamPort", wakeBrushSize, _foamMaterial);
+        _starboardFoam = MakeStamp("FoamStarboard", wakeBrushSize, _foamMaterial);
+        _sternFoam = MakeStamp("NativeSternFoam", sternFoamSize, _foamMaterial);
+        _bowFoam = MakeStamp("NativeBowFoam", bowFoamSize, _foamMaterial);
+        _bowWave = MakeStamp("NativeBowWave", bowWaveSize, _deformMaterial);
+        AnchorFoamWindow();
+
         _lastPosition = _boat.position;
         _forward = CurrentForward(_boat.right);
-        _smoothYaw = Mathf.Atan2(_forward.x, _forward.z) * Mathf.Rad2Deg;
-        _trailLength = WakeMath.Quantize(
-            WakeMath.WakeLength(0f, refSpeed, minTrailLength, maxTrailLength),
-            TrailLengthStep);
-        _smoothPosition = FootprintCentre(BowOnWater(), _forward);
-
-        MakeWakeDecal();
-        AnchorWaterDecalWindow();
-        ApplyPose();
-        ApplyWakeState(0f);
+        UpdateBowEffects(_forward, 0f);
 
         // ponytail: disable after a full Start rather than skip building the
-        // decal, so a later re-enable (RenderBudget toggling fx back on) needs
-        // no re-init path -- the teleport rejection in Update() already absorbs
-        // the stale _lastPosition from time spent disabled.
+        // stamps, so a later re-enable (RenderBudget toggling fx back on)
+        // needs no re-init path -- the teleport rejection in Update() already
+        // absorbs the stale _lastPosition from time spent disabled.
         if (!RenderBudget.EffectsEnabled)
             gameObject.SetActive(false);
     }
@@ -126,150 +139,153 @@ public class NativeFoamWakeController : MonoBehaviour
             // Keep _speed: a rejected sample is a missing measurement, not a stop.
             // Zeroing it extinguished the foam whenever the renderer fell behind
             // the pose stream, and the boat then read as physically stopped.
+            StopCrest();
             distance = 0f;
         }
         else
         {
-            _speed = Mathf.Lerp(_speed, instant,
-                WakeMath.SmoothingBlend(Time.deltaTime, speedSmoothing));
+            float blend = smoothing > 0f
+                ? Mathf.Clamp01(Time.deltaTime / smoothing)
+                : 1f;
+            _speed = Mathf.Lerp(_speed, instant, blend);
         }
 
         _forward = CurrentForward(
             distance > 0f ? delta / distance : _forward);
-
-        // Turn dimming: the analytic Kelvin wake is authored stationary in the
-        // hull frame, so it is only meaningful on a straight run. In a turn it
-        // would otherwise paint the full circle of transverse arcs instantly
-        // (the "giant arcs" seen at mark roundings). Fade it with curvature —
-        // the angle turned over one trail length: dim from ~14 deg, gone past
-        // ~57 deg. Both rates derive from scaled dt, so the ratio is the true
-        // sim curvature at any timeScale.
-        float yawNow = Mathf.Atan2(_forward.x, _forward.z) * Mathf.Rad2Deg;
-        float instantYawRate = Time.deltaTime > 0f
-            ? Mathf.Abs(Mathf.DeltaAngle(_lastYaw, yawNow)) / Time.deltaTime
-            : 0f;
-        _lastYaw = yawNow;
-        _yawRate = Mathf.Lerp(_yawRate, instantYawRate,
-            WakeMath.SmoothingBlend(Time.deltaTime, poseSmoothing));
-
+        FollowBoat();
         float strength = _speed >= minSpeed
             ? WakeMath.WakeStrength(_speed, refSpeed)
             : 0f;
-        if (strength > 0f && _speed > minSpeed)
+
+        if (strength > 0f)
         {
-            float curvature = _trailLength * _yawRate * Mathf.Deg2Rad / _speed;
-            strength *= 1f - Mathf.Clamp01((curvature - 0.25f) / 0.75f);
+            if (!_crestActive || _crestAge >= _crestPeriod)
+                BeginCrest(strength);
+            UpdateCrest();
+            _crestAge += Time.deltaTime;
         }
+        else
+            StopCrest();
 
-        SmoothPose();
-        ResizeFootprint();
-        ApplyPose();
-        ApplyWakeState(strength);
+        UpdateBowEffects(_forward, strength);
+        UpdateSternFoam(_forward, strength);
     }
 
-    void MakeWakeDecal()
+    WaterDecal MakeStamp(string name, Vector2 size, Material material)
     {
-        // Root level, not a child of the hull: the whole point of the smoothed
-        // node is that it does NOT inherit the raw pose stream. Being at the
-        // root also keeps DecalScaleMode.InheritFromHierarchy at scale 1.
-        _decalObject = new GameObject("KelvinWake");
-        _decal = _decalObject.AddComponent<WaterDecal>();
-        _decal.resolution = DecalResolution;
-        _decal.material = new Material(wakeShader) { name = "KelvinWake" };
-        // Realtime rather than a throttled RequestUpdate: Texture2DAtlas.NeedsUpdate
-        // returns false for a slot it has never seen, so after any atlas relayout
-        // an on-demand decal would composite an uninitialised slot until the next
-        // request. Realtime is self-healing, and since the shader is a pure
-        // function of its uniforms the redraw is byte-identical between frames --
-        // it cannot be a flicker source, only a (negligible, 256x512) cost.
-        _decal.updateMode = CustomRenderTextureUpdateMode.Realtime;
-        _properties = new MaterialPropertyBlock();
-        _properties.SetFloat(BowMarginId, BowMargin);
-        _properties.SetFloat(HullLengthId, hullLength);
-        _decal.SetPropertyBlock(_properties);
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        var decal = go.AddComponent<WaterDecal>();
+        decal.resolution = StampResolution;
+        // Realtime rather than OnLoad: an on-demand slot that has never been
+        // seen by the atlas composites uninitialised data (see the analytic
+        // controller's notes); the stamp content is constant so the redraw is
+        // byte-identical and cannot flicker.
+        decal.updateMode = CustomRenderTextureUpdateMode.Realtime;
+        decal.regionSize = size;
+        decal.material = material;
+        decal.amplitude = 0f;
+        decal.surfaceFoamDimmer = 0f;
+        decal.deepFoamDimmer = 0f;
+        return decal;
     }
 
-    void AnchorWaterDecalWindow()
+    // HDRP 17 computes decal/generator foam only inside the WaterSurface's
+    // decal region (default: 200 m around the origin — a 0.12 m brush is a
+    // fifth of a texel there). The window must follow the boat, smoothed;
+    // HDRP snaps the region to whole foam texels so the persistent foam grid
+    // stays world-stable.
+    void AnchorFoamWindow()
     {
-        // The window follows the SMOOTHED node, never the raw hull: HDRP snaps
-        // the region centre to whole foam texels (WaterSurface.UpdateDecalRegion),
-        // so a hull pose that jitters by more than half a texel flips the entire
-        // world-space foam and deformation grid back and forth every frame.
-        _water.decalRegionAnchor = _decalObject.transform;
+        _anchorObject = new GameObject("WakeFoamAnchor");
+        _anchorObject.transform.position = _boat.position;
+        _water.decalRegionAnchor = _anchorObject.transform;
         _water.decalRegionSize =
-            new Vector2(WaterDecalWindowSize, WaterDecalWindowSize);
+            new Vector2(foamWindowSize, foamWindowSize);
         if (_water.foamResolution < WaterSurface.WaterDecalRegionResolution.Resolution1024)
             _water.foamResolution = WaterSurface.WaterDecalRegionResolution.Resolution1024;
         if (_water.deformationRes < WaterSurface.WaterDecalRegionResolution.Resolution1024)
             _water.deformationRes = WaterSurface.WaterDecalRegionResolution.Resolution1024;
     }
 
-    void SmoothPose()
+    void FollowBoat()
     {
-        Vector3 target = FootprintCentre(BowOnWater(), _forward);
-        float targetYaw = Mathf.Atan2(_forward.x, _forward.z) * Mathf.Rad2Deg;
-
-        if ((target - _smoothPosition).sqrMagnitude >
-            PoseSnapDistance * PoseSnapDistance)
-        {
-            // A respawn or a rejected teleport: crawling there would drag the
-            // wake across the whole course.
-            _smoothPosition = target;
-            _smoothYaw = targetYaw;
-            return;
-        }
-
-        float blend = WakeMath.SmoothingBlend(Time.deltaTime, poseSmoothing);
-        _smoothPosition = Vector3.Lerp(_smoothPosition, target, blend);
-        _smoothYaw = Mathf.LerpAngle(_smoothYaw, targetYaw, blend);
+        Vector3 target = _boat.position;
+        target.y = _water.transform.position.y;
+        float blend = anchorSmoothing > 0f
+            ? Mathf.Clamp01(Time.deltaTime / anchorSmoothing)
+            : 1f;
+        _anchorObject.transform.position =
+            Vector3.Lerp(_anchorObject.transform.position, target, blend);
     }
 
-    void ResizeFootprint()
+    void BeginCrest(float strength)
     {
-        float wanted = WakeMath.Quantize(
-            WakeMath.WakeLength(
-                _speed, refSpeed, minTrailLength, maxTrailLength),
-            TrailLengthStep);
-        if (Mathf.Approximately(wanted, _trailLength))
-            return;
-        _trailLength = wanted;
+        _crestOrigin = transform.position;
+        _crestOrigin.y = _water.transform.position.y;
+        _crestForward = _forward;
+        _crestRight =
+            Vector3.Cross(Vector3.up, _crestForward).normalized;
+        _crestPeriod = WakeMath.WakePeriod(
+            _speed, minWakePeriod, maxWakePeriod);
+        _crestLength = WakeMath.WakeLength(
+            _speed, refSpeed, minWakeLength, maxWakeLength);
+        _crestStrength = strength;
+        _crestAge = 0f;
+        _crestActive = _crestPeriod > 0f;
     }
 
-    void ApplyPose()
+    void UpdateCrest()
     {
-        Vector2 footprint = WakeMath.KelvinFootprint(
-            _trailLength, BowMargin, hullLength);
-        _decal.regionSize = footprint;
-        _decalObject.transform.SetPositionAndRotation(
-            _smoothPosition, Quaternion.Euler(0f, _smoothYaw, 0f));
+        float progress = Mathf.Clamp01(_crestAge / _crestPeriod);
+        float distance = _crestLength * progress;
+        Vector3 center = _crestOrigin - _crestForward * distance;
+        Vector3 side =
+            _crestRight * distance *
+            Mathf.Tan(wakeAngle * Mathf.Deg2Rad);
+        Quaternion rotation =
+            Quaternion.LookRotation(_crestForward, Vector3.up);
 
-        Vector3 forward = _decalObject.transform.forward;
-        Vector3 right = _decalObject.transform.right;
-        _properties.SetVector(RegionSizeId,
-            new Vector4(footprint.x, footprint.y, 0f, 0f));
-        _properties.SetVector(HullAxisId,
-            new Vector4(forward.x, forward.z, right.x, right.z));
-        _properties.SetFloat(WavelengthId,
-            WakeMath.TransverseWavelength(_speed));
-        _decal.SetPropertyBlock(_properties);
+        _portFoam.transform.SetPositionAndRotation(
+            center - side, rotation);
+        _starboardFoam.transform.SetPositionAndRotation(
+            center + side, rotation);
+
+        float fade = Mathf.Lerp(
+            0.25f, 1f, WakeMath.Fade(_crestAge, _crestPeriod));
+        float dimmer = maxDimmer * _crestStrength * fade;
+        _portFoam.surfaceFoamDimmer = dimmer;
+        _starboardFoam.surfaceFoamDimmer = dimmer;
     }
 
-    void ApplyWakeState(float strength)
+    void StopCrest()
     {
-        _decal.amplitude = maxDeformation * strength;
-        _decal.surfaceFoamDimmer = maxSurfaceFoam * strength;
-        _decal.deepFoamDimmer = maxDeepFoam * strength;
+        _crestActive = false;
+        if (_portFoam != null) _portFoam.surfaceFoamDimmer = 0f;
+        if (_starboardFoam != null)
+            _starboardFoam.surfaceFoamDimmer = 0f;
     }
 
-    // Centre of the footprint: the stem sits BowMargin short of its fore edge.
-    Vector3 FootprintCentre(Vector3 bow, Vector3 forward) =>
-        bow - forward * (0.5f * (_trailLength + BowMargin) - BowMargin);
-
-    Vector3 BowOnWater()
+    void UpdateBowEffects(Vector3 forward, float strength)
     {
         Vector3 bow = _bow.position;
         bow.y = _water.transform.position.y;
-        return bow;
+        Quaternion rotation = Quaternion.LookRotation(forward, Vector3.up);
+        _bowFoam.transform.SetPositionAndRotation(bow, rotation);
+        _bowFoam.surfaceFoamDimmer = bowFoamDimmer * strength;
+
+        _bowWave.transform.SetPositionAndRotation(
+            bow - forward * (0.35f * bowWaveSize.y), rotation);
+        _bowWave.amplitude = bowWaveDepth * strength;
+    }
+
+    void UpdateSternFoam(Vector3 forward, float strength)
+    {
+        Vector3 stern = transform.position;
+        stern.y = _water.transform.position.y;
+        _sternFoam.transform.SetPositionAndRotation(
+            stern, Quaternion.LookRotation(forward, Vector3.up));
+        _sternFoam.surfaceFoamDimmer = sternFoamDimmer * strength;
     }
 
     Vector3 CurrentForward(Vector3 fallback)
@@ -298,23 +314,18 @@ public class NativeFoamWakeController : MonoBehaviour
         return null;
     }
 
-    // The decal lives outside this GameObject's hierarchy, so it has to be
-    // switched by hand -- otherwise RenderBudget's fx-off would leave it
-    // painting foam at the last pose forever.
-    void OnEnable()
-    {
-        if (_decalObject != null) _decalObject.SetActive(true);
-    }
-
     void OnDisable()
     {
-        if (_decalObject != null) _decalObject.SetActive(false);
+        StopCrest();
+        if (_sternFoam != null) _sternFoam.surfaceFoamDimmer = 0f;
+        if (_bowFoam != null) _bowFoam.surfaceFoamDimmer = 0f;
+        if (_bowWave != null) _bowWave.amplitude = 0f;
     }
 
     void OnDestroy()
     {
-        if (_decal != null && _decal.material != null)
-            Destroy(_decal.material);
-        if (_decalObject != null) Destroy(_decalObject);
+        if (_anchorObject != null) Destroy(_anchorObject);
+        if (_foamMaterial != null) Destroy(_foamMaterial);
+        if (_deformMaterial != null) Destroy(_deformMaterial);
     }
 }

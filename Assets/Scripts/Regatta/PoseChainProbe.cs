@@ -119,6 +119,16 @@ public sealed class PoseChainProbe : MonoBehaviour
         return (false, float.NaN, vessels.Length);
     }
 
+    static string DriverT()
+    {
+        var driver = UnityEngine.Object.FindFirstObjectByType<WakeTestDriver>();
+        if (driver == null) return "no-driver";
+        var f = typeof(WakeTestDriver).GetField("_t",
+            BindingFlags.NonPublic | BindingFlags.Instance);
+        if (f == null) return "no-field";
+        return $"{(float)f.GetValue(driver):F1} enabled={driver.enabled}";
+    }
+
 void Update()
     {
         if (_anim == null)
@@ -172,7 +182,7 @@ void Update()
                 $"bowYaw={bowYaw:F1} rootEulerY={_anim.transform.eulerAngles.y:F1} " +
                 $"velYaw={velYaw:F1} speed={_velocity.magnitude:F2}m/s " +
                 $"bow-vs-vel={bowVsVel:F1}deg bow-vs-gz={bowVsGz:F1}deg " +
-                $"timeScale={Time.timeScale:F2}");
+                $"timeScale={Time.timeScale:F2} dt={Time.deltaTime:F4} t={Time.time:F1} driverT={DriverT()}");
         }
         catch (Exception e)
         {

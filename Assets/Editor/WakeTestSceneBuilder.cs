@@ -12,7 +12,7 @@ public static class WakeTestSceneBuilder
     const string SourceScene = "Assets/Scenes/Regatta/Regatta.unity";
     const string TargetScene = "Assets/Scenes/WakeTest.unity";
     const string BoatPrefab = "Assets/models/focus_v2/focus_v2.prefab";
-    static readonly string[] RosObjects = { "LotusimInterface", "RegattaHud" };
+    static readonly string[] RosObjects = { "LotusimInterface", "World Script", "RegattaHud" };
 
     [MenuItem("LOTUSim/Build Wake Test Scene")]
     public static void Build()

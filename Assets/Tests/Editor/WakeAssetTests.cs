@@ -59,7 +59,7 @@ public class WakeAssetTests
             ((Shader)kelvin.objectReferenceValue).name);
         Assert.AreEqual(0.995f,
             serialized.FindProperty("hullLength").floatValue, Eps);
-        Assert.AreEqual(1.25f,
+        Assert.AreEqual(2.5f,
             serialized.FindProperty("waveReadabilityGain").floatValue, Eps);
         Assert.AreEqual(0.04f,
             serialized.FindProperty("maxWaveAmplitude").floatValue, Eps);
@@ -71,7 +71,7 @@ public class WakeAssetTests
             serialized.FindProperty("sternFoamDimmer").floatValue, Eps);
         Assert.AreEqual(14f,
             serialized.FindProperty("foamWindowSize").floatValue, Eps);
-        Assert.AreEqual(0.22f,
+        Assert.AreEqual(0.45f,
             serialized.FindProperty("foamPersistence").floatValue, Eps);
 
         Assert.IsNull(serialized.FindProperty("crestWaveDepth"));

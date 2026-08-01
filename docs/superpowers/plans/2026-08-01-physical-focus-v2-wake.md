@@ -10,6 +10,12 @@
 
 **Supersedes:** `docs/superpowers/plans/2026-08-01-readable-v-wake.md`, whose single moving crest pair failed the focused visual test.
 
+**Execution outcome:** The final focused gate kept this architecture but used
+the explicitly allowed calibration adjustments `waveReadabilityGain = 2.5`
+and `foamPersistence = 0.45`. It also removed the historical shader UV-axis
+swap after a top-down diagnostic proved that it rotated the field 90 degrees.
+The design spec records the validated values.
+
 ## Global Constraints
 
 - Keep `NativeFoamWakeController` as the only runtime wake implementation.

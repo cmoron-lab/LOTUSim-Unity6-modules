@@ -105,7 +105,7 @@ MonoBehaviour:
   speedSmoothing: 0.15
   poseSmoothing: 0.25
   waveRelease: 2
-  waveReadabilityGain: 1.25
+  waveReadabilityGain: 2.5
   maxWaveAmplitude: 0.04
   wakeExtentInHulls: 6
   bowMarginInHulls: 0.25
@@ -115,7 +115,7 @@ MonoBehaviour:
   bowFoamDimmer: 1.2
   foamWindowSize: 14
   anchorSmoothing: 0.25
-  foamPersistence: 0.22
+  foamPersistence: 0.45
 --- !u!1001 &397388324452538974
 PrefabInstance:
   m_ObjectHideFlags: 0

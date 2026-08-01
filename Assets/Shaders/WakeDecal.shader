@@ -65,7 +65,7 @@ Shader "LOTUSim/WakeDecal"
     WakeSample SampleWake(float2 uv)
     {
         WakeSample w;
-        w.posOS = (float2(uv.y, uv.x) - 0.5) * _WakeRegionSize.xy;
+        w.posOS = (uv - 0.5) * _WakeRegionSize.xy;
         float stemY = _WakeRegionSize.y * 0.5 - _WakeBowMargin;
         w.astern = max(stemY - w.posOS.y, 0.0);
 

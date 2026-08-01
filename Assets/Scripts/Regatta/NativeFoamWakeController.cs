@@ -18,7 +18,7 @@ public class NativeFoamWakeController : MonoBehaviour
     [SerializeField] float speedSmoothing = 0.15f;
     [SerializeField] float poseSmoothing = 0.25f;
     [SerializeField] float waveRelease = 2f;
-    [SerializeField] float waveReadabilityGain = 1.25f;
+    [SerializeField] float waveReadabilityGain = 2.5f;
     [SerializeField] float maxWaveAmplitude = 0.04f;
     [SerializeField] float wakeExtentInHulls = 6f;
     [SerializeField] float bowMarginInHulls = 0.25f;
@@ -28,7 +28,7 @@ public class NativeFoamWakeController : MonoBehaviour
     [SerializeField] float bowFoamDimmer = 1.2f;
     [SerializeField] float foamWindowSize = 14f;
     [SerializeField] float anchorSmoothing = 0.25f;
-    [SerializeField, Range(0.05f, 1f)] float foamPersistence = 0.22f;
+    [SerializeField, Range(0.05f, 1f)] float foamPersistence = 0.45f;
 
     static readonly Vector2Int FoamResolution = new Vector2Int(64, 64);
     static readonly Vector2Int KelvinResolution = new Vector2Int(512, 512);

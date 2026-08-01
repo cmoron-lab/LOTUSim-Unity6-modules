@@ -71,6 +71,8 @@ complete wave field every frame:
 - a `6 L` footprint aft plus a small bow margin;
 - real `lambda_t`, without the former fixed `0.22 m` wavelength floor;
 - transverse and divergent phases from the analytic Kelvin solution;
+- direct HDRP decal UV mapping (`x` across, `y` along); the historical extra
+  axis swap rotated the whole field 90 degrees off the stern;
 - divergent weight multiplied by `smoothstep(0.10, 0.30, Fr)` so the Focus V2
   is transverse-dominant at race speed;
 - spatial decay proportional to `1 / sqrt(1 + x/L)` and a soft footprint edge;
@@ -87,13 +89,13 @@ The deformation amplitude uses the gravity length rather than a reference-speed
 percentage:
 
 ```text
-amplitude = min(0.04 m, 1.25 U^2 / g)
+amplitude = min(0.04 m, 2.5 U^2 / g)
 ```
 
-`1.25` is the single readability coefficient. It does not claim hull-specific
+`2.5` is the single readability coefficient. It does not claim hull-specific
 CFD accuracy; it slightly amplifies the correct speed scaling. The `0.04 m` cap
 prevents a fast or discontinuous pose from producing a wave taller than the
-visible hull. At `0.35 m/s`, the decal amplitude is about `1.6 cm`.
+visible hull. At `0.35 m/s`, the decal amplitude is about `3.1 cm`.
 
 The bow hump is part of this same continuous height field. The separate moving
 bow deformation stamp is removed, preventing two wave systems from adding at
@@ -110,7 +112,8 @@ Kelvin deformation decal:
 - the stern footprint is widened modestly relative to the current `0.30 m`
   brush, and its injection remains linear with `U / refSpeed` because the
   persistent buffer already integrates injection over travelled distance;
-- `foamPersistence = 0.22` restores the previously accepted trail length;
+- `foamPersistence = 0.45` preserves the previously accepted scene-level trail
+  length; the initial `0.22` implementation was visibly too short;
 - foam intensity is deliberately stronger than strict scale realism so the
   course remains readable, but stays clamped to HDRP's native `[0, 1]` dimmer.
 

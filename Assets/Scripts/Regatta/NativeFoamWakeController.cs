@@ -528,7 +528,9 @@ public class NativeFoamWakeController : MonoBehaviour
             _bowFoam.surfaceFoamDimmer = 0f;
         if (_wavePackets == null) return;
         foreach (WavePacket packet in _wavePackets)
-            packet.Object.SetActive(false);
+        {
+            if (packet.Object != null) packet.Object.SetActive(false);
+        }
     }
 
     void OnDestroy()

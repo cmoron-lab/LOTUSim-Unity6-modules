@@ -85,10 +85,13 @@ Shader "LOTUSim/WakeDecal"
             WakePhaseDistance(uTransverse, w.astern), _WakeWavelength);
         w.divergent = WakeBandLimitedWave(
             WakePhaseDistance(uDivergent, w.astern), _WakeWavelength);
-        w.transverse *= 1.0 - smoothstep(0.55, 1.0, normalisedAngle);
+        float hull = max(_WakeHullLength, 1e-3);
+        float transverseNear = 1.0 - smoothstep(
+            0.90 * hull, 1.35 * hull, w.astern);
+        w.transverse *= transverseNear *
+            (1.0 - smoothstep(0.55, 1.0, normalisedAngle));
         w.divergent *= smoothstep(0.10, 0.55, normalisedAngle);
 
-        float hull = max(_WakeHullLength, 1e-3);
         w.decay = rsqrt(1.0 + w.astern / hull);
         float2 bowVector = float2(
             w.posOS.x / (BOW_HALF_BEAM * hull),

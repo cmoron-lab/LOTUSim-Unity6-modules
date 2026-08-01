@@ -194,3 +194,33 @@ Accept only if:
 - emission is continuous, with no periodic appearance of isolated crests;
 - no crest returns to the former hull-scale height;
 - active water decals never exceed 35 and the Console reports no new error.
+
+## Implementation outcome
+
+Implemented and verified on 2026-08-01. The first focused visual run proved
+that the packet history was correctly world-anchored, but also isolated the
+remaining concentric fronts to the analytic near field. The transverse branch
+is now retained around the hull and faded from `0.90 L` to `1.35 L` astern of
+the bow; the divergent near field and convected cusp packets carry the visible
+wake beyond it.
+
+Final evidence:
+
+- EditMode: `83/83` passing in
+  `/tmp/lotusim-wake-delivery-editmode.xml`, with no C# or shader error;
+- macOS player: `148 MB`, `0` errors, `348` existing warnings, successful in
+  `/tmp/lotusim-wake-delivery-build.log`;
+- focused straight run at `t=25.00 s`: `32/32` active packets, plus the near
+  field and two foam stamps for the maximum of 35 active water decals;
+- focused turn at `t=36.02 s`: `31/32` active packets spanning captured yaw
+  values from `90.0` to `135.8` degrees, rather than following the current
+  hull as one field;
+- visual captures:
+  `/tmp/lotusim-wake-final2-straight.png` and
+  `/tmp/lotusim-wake-final2-turn.png`;
+- clean shutdown after the visual run, with no lifecycle exception.
+
+The serialized foam configuration remains unchanged:
+`sternFoamSize = (0.40, 0.75)`, `sternFoamDimmer = 2`,
+`bowFoamSize = (0.28, 0.50)`, `bowFoamDimmer = 1.2`,
+`foamWindowSize = 14`, and `foamPersistence = 0.45`.

@@ -14,24 +14,30 @@ material and receive a per-decal amplitude, producing one repeatedly emitted
 pair of outward-moving wave crests without another shader or decal pool.
 
 Add one serialized physical calibration value, `crestWaveDepth`, defaulting to
-0.08 m. The crest amplitude follows the existing speed strength and lifetime
-fade, and returns to zero whenever the crest stops or the effect is disabled.
-Each elliptical stamp is oriented along its own branch of the V for stronger
-camera readability.
+0.25 m for deliberately exaggerated camera readability. The crest amplitude
+follows the existing speed strength and lifetime fade, and returns to zero
+whenever the crest stops or the effect is disabled.
+Each elliptical stamp uses a 0.45 by 1 m footprint and is oriented along its
+own branch of the V for stronger camera readability.
 
-Reduce the three foam injection levels by roughly one third and raise the foam
-fade rate from 0.22 to 0.30. The foam remains visible but becomes narrower in
-time and less bright; no foam geometry, shader shape, or global water setup is
-changed.
+Use foam calibration multipliers `2.5`, `1.5`, and `1.2`, then clamp the value
+sent to each HDRP decal to its native `[0,1]` dimmer range. Lower foam
+persistence from `0.22` to `0.15`; HDRP defines lower persistence as a shorter
+lifetime. The foam remains visible but cannot saturate into the previous solid
+plume; no foam geometry, shader shape, or global water setup is changed.
 
 ## Files
 
 - `Assets/Scripts/Regatta/NativeFoamWakeController.cs`: crest deformation,
   branch orientation, validation, and cleanup.
+- `Assets/Scripts/Regatta/WakeMath/WakeMath.cs`: clamp the shared HDRP foam
+  dimmer at its boundary.
 - `Assets/models/focus_v2/focus_v2.prefab`: serialize the wave and foam
   calibration.
 - `Assets/Tests/Editor/WakeAssetTests.cs`: protect the prefab calibration and
   the positive crest depth.
+- `Assets/Tests/Editor/WakeMathTests.cs`: protect the HDRP dimmer cap.
+- `README.md`: describe both bow and wake-crest deformation.
 
 ## Verification
 

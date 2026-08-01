@@ -25,19 +25,20 @@ public class NativeFoamWakeController : MonoBehaviour
     public float minWakeLength = 0.25f;
     public float maxWakeLength = 1.3f;
     public float wakeAngle = 19.5f;
-    public Vector2 wakeBrushSize = new Vector2(0.22f, 0.34f);
-    public float maxDimmer = 16f;
+    public Vector2 wakeBrushSize = new Vector2(0.45f, 1f);
+    public float crestWaveDepth = 0.25f;
+    public float maxDimmer = 2.5f;
     public float smoothing = 0.15f;
     public Vector2 sternFoamSize = new Vector2(0.30f, 0.60f);
-    public float sternFoamDimmer = 8f;
+    public float sternFoamDimmer = 1.5f;
     public Vector2 bowFoamSize = new Vector2(0.28f, 0.5f);
-    public float bowFoamDimmer = 6f;
+    public float bowFoamDimmer = 1.2f;
     public Vector2 bowWaveSize = new Vector2(1f, 2f);
     public float bowWaveDepth = 0.12f;
     public float foamWindowSize = 30f;      // m, boat-anchored foam/decal region
     public float anchorSmoothing = 0.25f;   // s, foam window follow lag
     [Range(0.05f, 1f)]
-    public float foamPersistence = 0.22f;   // WaterSurface foam fade rate (lower = longer trail)
+    public float foamPersistence = 0.15f;  // HDRP foam lifetime (lower = shorter trail)
 
     static readonly Vector2Int StampResolution = new Vector2Int(64, 64);
 
@@ -72,6 +73,7 @@ public class NativeFoamWakeController : MonoBehaviour
             minWakeLength < 0f || maxWakeLength < minWakeLength ||
             wakeAngle < 0f || wakeAngle >= 90f ||
             wakeBrushSize.x <= 0f || wakeBrushSize.y <= 0f ||
+            crestWaveDepth < 0f ||
             maxDimmer < 0f || smoothing < 0f ||
             sternFoamSize.x <= 0f || sternFoamSize.y <= 0f ||
             sternFoamDimmer < 0f ||
@@ -105,8 +107,8 @@ public class NativeFoamWakeController : MonoBehaviour
         _deformMaterial = new Material(foamStampShader) { name = "WakeDeformStamp" };
         _deformMaterial.SetFloat("_DeformHeight", 1f);
 
-        _portFoam = MakeStamp("FoamPort", wakeBrushSize, _foamMaterial);
-        _starboardFoam = MakeStamp("FoamStarboard", wakeBrushSize, _foamMaterial);
+        _portFoam = MakeStamp("FoamPort", wakeBrushSize, _deformMaterial);
+        _starboardFoam = MakeStamp("FoamStarboard", wakeBrushSize, _deformMaterial);
         _sternFoam = MakeStamp("NativeSternFoam", sternFoamSize, _foamMaterial);
         _bowFoam = MakeStamp("NativeBowFoam", bowFoamSize, _foamMaterial);
         _bowWave = MakeStamp("NativeBowWave", bowWaveSize, _deformMaterial);
@@ -245,30 +247,44 @@ public class NativeFoamWakeController : MonoBehaviour
         float progress = Mathf.Clamp01(_crestAge / _crestPeriod);
         float distance = _crestLength * progress;
         Vector3 center = _crestOrigin - _crestForward * distance;
-        Vector3 side =
-            _crestRight * distance *
-            Mathf.Tan(wakeAngle * Mathf.Deg2Rad);
-        Quaternion rotation =
-            Quaternion.LookRotation(_crestForward, Vector3.up);
+        float tangent = Mathf.Tan(wakeAngle * Mathf.Deg2Rad);
+        Vector3 side = _crestRight * distance * tangent;
+        Quaternion portRotation = Quaternion.LookRotation(
+            (_crestForward + _crestRight * tangent).normalized,
+            Vector3.up);
+        Quaternion starboardRotation = Quaternion.LookRotation(
+            (_crestForward - _crestRight * tangent).normalized,
+            Vector3.up);
 
         _portFoam.transform.SetPositionAndRotation(
-            center - side, rotation);
+            center - side, portRotation);
         _starboardFoam.transform.SetPositionAndRotation(
-            center + side, rotation);
+            center + side, starboardRotation);
 
         float fade = Mathf.Lerp(
             0.25f, 1f, WakeMath.Fade(_crestAge, _crestPeriod));
-        float dimmer = maxDimmer * _crestStrength * fade;
+        float dimmer = WakeMath.FoamDimmer(
+            maxDimmer, _crestStrength * fade);
         _portFoam.surfaceFoamDimmer = dimmer;
         _starboardFoam.surfaceFoamDimmer = dimmer;
+        float amplitude = crestWaveDepth * _crestStrength * fade;
+        _portFoam.amplitude = amplitude;
+        _starboardFoam.amplitude = amplitude;
     }
 
     void StopCrest()
     {
         _crestActive = false;
-        if (_portFoam != null) _portFoam.surfaceFoamDimmer = 0f;
+        if (_portFoam != null)
+        {
+            _portFoam.surfaceFoamDimmer = 0f;
+            _portFoam.amplitude = 0f;
+        }
         if (_starboardFoam != null)
+        {
             _starboardFoam.surfaceFoamDimmer = 0f;
+            _starboardFoam.amplitude = 0f;
+        }
     }
 
     void UpdateBowEffects(Vector3 forward, float strength)
@@ -277,7 +293,8 @@ public class NativeFoamWakeController : MonoBehaviour
         bow.y = _water.transform.position.y;
         Quaternion rotation = Quaternion.LookRotation(forward, Vector3.up);
         _bowFoam.transform.SetPositionAndRotation(bow, rotation);
-        _bowFoam.surfaceFoamDimmer = bowFoamDimmer * strength;
+        _bowFoam.surfaceFoamDimmer =
+            WakeMath.FoamDimmer(bowFoamDimmer, strength);
 
         _bowWave.transform.SetPositionAndRotation(
             bow - forward * (0.35f * bowWaveSize.y), rotation);
@@ -290,7 +307,8 @@ public class NativeFoamWakeController : MonoBehaviour
         stern.y = _water.transform.position.y;
         _sternFoam.transform.SetPositionAndRotation(
             stern, Quaternion.LookRotation(forward, Vector3.up));
-        _sternFoam.surfaceFoamDimmer = sternFoamDimmer * strength;
+        _sternFoam.surfaceFoamDimmer =
+            WakeMath.FoamDimmer(sternFoamDimmer, strength);
     }
 
     Vector3 CurrentForward(Vector3 fallback)

@@ -74,6 +74,16 @@ public class WakeMathTests
         Assert.AreEqual(expected, WakeMath.Fade(age, lifetime), Eps);
     }
 
+    [TestCase(2.5f, 0.2f, 0.5f)]
+    [TestCase(2.5f, 0.4f, 1f)]
+    [TestCase(2.5f, 1f, 1f)]
+    public void FoamDimmerStaysWithinHdrpInputRange(
+        float calibration, float strength, float expected)
+    {
+        Assert.AreEqual(
+            expected, WakeMath.FoamDimmer(calibration, strength), Eps);
+    }
+
     [Test]
     public void InvalidCalibrationDisablesWake()
     {

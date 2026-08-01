@@ -13,20 +13,7 @@ public class WakeAssetTests
     [Test]
     public void FocusV2SerializesThePlayerWakeShader()
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BoatPrefab);
-        Assert.IsNotNull(prefab);
-
-        MonoBehaviour controller = null;
-        foreach (var component in prefab.GetComponentsInChildren<MonoBehaviour>(true))
-        {
-            if (component.GetType().Name == "NativeFoamWakeController")
-            {
-                controller = component;
-                break;
-            }
-        }
-
-        Assert.IsNotNull(controller);
+        MonoBehaviour controller = ControllerOnFocusV2();
         var shader = new SerializedObject(controller)
             .FindProperty("foamStampShader");
         Assert.IsNotNull(shader);
@@ -34,6 +21,27 @@ public class WakeAssetTests
         Assert.AreEqual(
             "LOTUSim/WakeFoamStamp",
             ((Shader)shader.objectReferenceValue).name);
+    }
+
+    [Test]
+    public void FocusV2UsesReadableSailboatWakeCalibration()
+    {
+        var serialized = new SerializedObject(ControllerOnFocusV2());
+        SerializedProperty crestWaveDepth =
+            serialized.FindProperty("crestWaveDepth");
+
+        Assert.IsNotNull(crestWaveDepth);
+        Assert.AreEqual(new Vector2(0.45f, 1f),
+            serialized.FindProperty("wakeBrushSize").vector2Value);
+        Assert.AreEqual(0.25f, crestWaveDepth.floatValue, 1e-4f);
+        Assert.AreEqual(2.5f,
+            serialized.FindProperty("maxDimmer").floatValue, 1e-4f);
+        Assert.AreEqual(1.5f,
+            serialized.FindProperty("sternFoamDimmer").floatValue, 1e-4f);
+        Assert.AreEqual(1.2f,
+            serialized.FindProperty("bowFoamDimmer").floatValue, 1e-4f);
+        Assert.AreEqual(0.15f,
+            serialized.FindProperty("foamPersistence").floatValue, 1e-4f);
     }
 
     [Test]
@@ -83,6 +91,21 @@ public class WakeAssetTests
                 if (transform.name == name) return transform.gameObject;
             }
         }
+        return null;
+    }
+
+    static MonoBehaviour ControllerOnFocusV2()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BoatPrefab);
+        Assert.IsNotNull(prefab);
+
+        foreach (var component in prefab.GetComponentsInChildren<MonoBehaviour>(true))
+        {
+            if (component.GetType().Name == "NativeFoamWakeController")
+                return component;
+        }
+
+        Assert.Fail("NativeFoamWakeController missing from focus_v2 prefab");
         return null;
     }
 }

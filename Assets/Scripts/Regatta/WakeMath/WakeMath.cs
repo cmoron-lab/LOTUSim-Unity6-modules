@@ -56,4 +56,9 @@ public static class WakeMath
         return 1f - Mathf.Clamp01(age / lifetime);
     }
 
+    public static float FoamDimmer(float calibration, float strength)
+    {
+        return Mathf.Clamp01(calibration * strength);
+    }
+
 }

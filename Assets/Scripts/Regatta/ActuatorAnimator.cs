@@ -30,7 +30,7 @@ public class ActuatorAnimator : MonoBehaviour
     public float velocitySmoothing = 0.15f;
     public float tackLuffTime = 0.65f;
     public float flutterHz = 4f;
-    public float sailFillGain = 1.3f;
+    [Range(0f, 1.3f)] public float sailFillGain = 1.3f;
 
     static readonly Regex SheetRe = new Regex(@"""mainsail\(sheet\)""\s*:\s*(-?[\d.eE+-]+)");
     static readonly Regex HelmRe = new Regex(@"""rudder\(helm\)""\s*:\s*(-?[\d.eE+-]+)");
@@ -236,7 +236,7 @@ public class ActuatorAnimator : MonoBehaviour
         float fill, Vector2 ripple, float side)
     {
         if (renderer == null || shapes == null) return;
-        float filledWeight = fill * sailFillGain * 100f;
+        float filledWeight = SailVisualMath.FillWeight(fill, sailFillGain);
         renderer.SetBlendShapeWeight(shapes[0], side < 0f ? filledWeight : 0f);
         renderer.SetBlendShapeWeight(shapes[1], side > 0f ? filledWeight : 0f);
         renderer.SetBlendShapeWeight(shapes[2], ripple.x * 100f);

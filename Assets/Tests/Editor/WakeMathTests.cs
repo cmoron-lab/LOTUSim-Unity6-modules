@@ -169,4 +169,14 @@ public class SailVisualMathTests
             Assert.That(weights.y, Is.InRange(0f, 0.6f));
         }
     }
+
+    [TestCase(1f, 1.3f, 130f)]
+    [TestCase(2f, 10f, 130f)]
+    [TestCase(-1f, 1.3f, 0f)]
+    public void FillWeightStaysWithinTheVisuallyAcceptedRange(
+        float fill, float gain, float expected)
+    {
+        Assert.AreEqual(
+            expected, SailVisualMath.FillWeight(fill, gain), Eps);
+    }
 }

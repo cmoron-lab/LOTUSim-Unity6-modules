@@ -2,6 +2,8 @@ using UnityEngine;
 
 public static class SailVisualMath
 {
+    public const float MaxFillWeight = 130f;
+
     public static Vector3 ApparentWind(
         Vector3 trueAirVelocity, Vector3 boatVelocity)
     {
@@ -51,5 +53,10 @@ public static class SailVisualMath
         return new Vector2(
             luff * Mathf.Max(0f, -wave),
             luff * Mathf.Max(0f, wave));
+    }
+
+    public static float FillWeight(float fill, float gain)
+    {
+        return Mathf.Clamp(fill * gain * 100f, 0f, MaxFillWeight);
     }
 }

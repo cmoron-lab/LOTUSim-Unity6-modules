@@ -1,5 +1,8 @@
 # Physically Grounded Focus V2 Wake Design
 
+> Superseded by the [foam-only wake design](2026-08-01-foam-only-wake-design.md).
+> Retained as a historical record.
+
 **Status:** approved on 2026-08-01 after the visual rejection of the moving
 crest-pair implementation.
 

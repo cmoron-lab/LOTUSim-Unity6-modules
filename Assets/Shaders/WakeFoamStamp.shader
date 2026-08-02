@@ -26,6 +26,8 @@ Shader "LOTUSim/WakeFoamStamp"
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
 
+    static const float DEEP_FOAM_RATIO = 0.6;
+
     struct Attributes
     {
         uint vertexID : SV_VertexID;
@@ -82,7 +84,7 @@ Shader "LOTUSim/WakeFoamStamp"
             {
                 float surface = StampDisk(input.uv);
                 // (R unused-but-mirrored, G surface foam, B deep foam, A 0)
-                return float4(surface, surface, 0.6 * surface, 0.0);
+                return float4(surface, surface, DEEP_FOAM_RATIO * surface, 0.0);
             }
             ENDHLSL
         }

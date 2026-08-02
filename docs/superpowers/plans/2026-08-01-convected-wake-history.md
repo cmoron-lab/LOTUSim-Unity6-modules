@@ -1,5 +1,9 @@
 # Convected Focus V2 Wake History Implementation Plan
 
+> Superseded by the
+> [foam-only wake design](../specs/2026-08-01-foam-only-wake-design.md).
+> Retained as a historical record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Preserve the Focus V2 hull waves through turns for nine seconds and

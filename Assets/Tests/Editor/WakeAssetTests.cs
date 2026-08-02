@@ -65,7 +65,6 @@ public class WakeAssetTests
             serialized.FindProperty("foamWindowSize").floatValue, Eps);
         Assert.AreEqual(0.7f,
             serialized.FindProperty("foamPersistence").floatValue, Eps);
-        Assert.AreEqual(2, ControllerConstant("RuntimeWaterDecalCount"));
     }
 
     [Test]
@@ -166,16 +165,6 @@ public class WakeAssetTests
 
         Assert.Fail("NativeFoamWakeController missing from focus_v2 prefab");
         return null;
-    }
-
-    static int ControllerConstant(string name)
-    {
-        var field = ControllerType().GetField(
-            name,
-            System.Reflection.BindingFlags.NonPublic |
-            System.Reflection.BindingFlags.Static);
-        Assert.IsNotNull(field);
-        return (int)field.GetRawConstantValue();
     }
 
     static System.Reflection.FieldInfo ControllerField(string name)

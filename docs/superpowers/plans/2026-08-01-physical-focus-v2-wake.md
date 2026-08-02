@@ -1,5 +1,9 @@
 # Physically Grounded Focus V2 Wake Implementation Plan
 
+> Superseded by the
+> [foam-only wake design](../specs/2026-08-01-foam-only-wake-design.md).
+> Retained as a historical record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the pulsed V-shaped wake with a continuous, speed-derived Kelvin deformation field and a separate, amplified central foam trail.

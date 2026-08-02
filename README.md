@@ -20,7 +20,8 @@ regatta-only slice and lets Unity 6 do the one migration that matters.
   and `PackageManagerSettings.asset` (was locally dirty in the source working tree, skipped).
 - `Assets/Scenes/Regatta/Regatta.unity` — the regatta scene.
 - `Assets/Scripts/lotusim_interface/`, `Assets/Scripts/Regatta/`, `Assets/Scripts/camera/` — whole dirs.
-- `Assets/Tests/` — EditMode tests (`RenderBudgetTests.cs`, `WakeMathTests.cs`).
+- `Assets/Tests/` — EditMode tests for the render budget, wake assets/math,
+  and sail visuals.
 - `Assets/models/focus_v2/` and `Assets/models/regatta_buoy/` — the two vehicles the
   regatta scenario actually uses (FBX + materials + prefab).
 - `Assets/Settings/` — HDRP quality assets (Balanced/Performant/High Fidelity) and the
@@ -96,8 +97,7 @@ Built from two things: what the source manifest listed for a dependency actually
 | `com.unity.textmeshpro` | 3.0.6 | `using TMPro` in `RegattaHud.cs` |
 | `com.unity.ext.nunit` | 2.0.3 | pairs with `test-framework` for `NUnit.Framework` in `Assets/Tests` |
 | `com.unity.addressables` | 2.3.1 | used by `BuildRegatta.cs` and the boat's runtime spawn path; resolved locally by Unity 6000.3.21f1 |
-| `com.unity.ai.assistant` | 2.17.0-pre.1 | editor-only Unity AI/MCP tooling used during development |
-| `com.unity.ai.inference` | 2.6.1 | direct dependency installed with the Unity AI tooling |
+| `com.unity.ai.assistant` | 2.17.0-pre.1 | editor-only package providing the `unityMCP` server used during development |
 | `com.unity.robotics.ros-tcp-connector` | git URL | see above |
 
 Everything else in the source manifest (Photon, XR, Ultraleap, terrain-tools, recorder,
@@ -161,6 +161,13 @@ global foam-texture scroll is disabled because it cannot retain the heading of
 each emitted trail segment. The single foam shader is serialized on the prefab
 so player builds cannot strip it. The controller owns the 14 m decal region
 anchor; multiple boats would still need an explicit shared-region design.
+The stern gain intentionally reaches full injection around `0.27 m/s`, keeping
+the trail readable across the measured `0.28-0.52 m/s` scenario range.
+
+The sail blend shapes keep the visually accepted `1.3` fill gain, now bounded
+to a maximum weight of `130`. This preserves the current silhouette while
+preventing accidental unbounded extrapolation. Ripple remains an animated
+static spatial profile; a travelling luff wave is deliberately deferred.
 
 Use `LOTUSim/Build Wake Test Scene` to regenerate `Assets/Scenes/WakeTest.unity`.
 The scene is ROS-free and drives the boat through a straight run and S-turns. Keep

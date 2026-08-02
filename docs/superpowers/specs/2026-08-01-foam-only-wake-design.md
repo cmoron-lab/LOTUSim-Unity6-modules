@@ -42,3 +42,12 @@ still requires an explicit shared decal-region design.
 
 This supersedes the wave-field portions of the earlier physical and convected
 wake designs; those files remain as historical records.
+
+## Implementation outcome
+
+Accepted in the live Regatta visual run on 2026-08-02. At the scenario's usual
+low speed, the stronger stern contribution leaves a continuous central trail,
+the bow contribution stays lighter, and earlier foam remains anchored through
+turns. The `3.0` stern gain intentionally reaches full HDRP injection around
+`0.27 m/s`; speed still controls whether foam is emitted, while persistence
+records the travelled path.

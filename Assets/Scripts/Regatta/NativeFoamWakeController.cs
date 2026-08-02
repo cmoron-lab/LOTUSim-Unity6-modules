@@ -15,6 +15,8 @@ public class NativeFoamWakeController : MonoBehaviour
     [SerializeField] float maxSpeed = 12.5f;
     [SerializeField] float speedSmoothing = 0.15f;
     [SerializeField] Vector2 sternFoamSize = new Vector2(0.40f, 0.75f);
+    // Full injection from 0.27 m/s is deliberate: the regatta camera needs a
+    // readable central trail throughout the measured 0.28-0.52 m/s range.
     [SerializeField] float sternFoamDimmer = 3f;
     [SerializeField] Vector2 bowFoamSize = new Vector2(0.28f, 0.50f);
     [SerializeField] float bowFoamDimmer = 1.2f;
@@ -22,7 +24,6 @@ public class NativeFoamWakeController : MonoBehaviour
     [SerializeField] float anchorSmoothing = 0.25f;
     [SerializeField, Range(0.05f, 1f)] float foamPersistence = 0.7f;
 
-    const int RuntimeWaterDecalCount = 2;
     static readonly Vector2Int FoamResolution = new Vector2Int(64, 64);
 
     Transform _boat;
